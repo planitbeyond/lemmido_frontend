@@ -17,7 +17,6 @@ import {
     PersonIcon,
     PhoneIcon,
     SearchIcon,
-    ShieldIcon,
 } from "./dashboard-icons";
 import styles from "./dashboard.module.css";
 
@@ -404,13 +403,6 @@ export default function Dashboard() {
                             </a>
                         </li>
                     ))}
-                    {session.user.role === "admin" && (
-                        <li>
-                            <Link href="/admin" className={styles.navItem} aria-label="Admin dashboard" title="Admin dashboard">
-                                <ShieldIcon size={18}/>
-                            </Link>
-                        </li>
-                    )}
                 </ul>
                 <button type="button" className={styles.navItem} onClick={signOut} aria-label="Sign out" title="Sign out">
                     <LogoutIcon size={18}/>

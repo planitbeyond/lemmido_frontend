@@ -65,13 +65,6 @@ export const WalletIcon = (p: IconProps) => (
     </Svg>
 );
 
-export const ShieldIcon = (p: IconProps) => (
-    <Svg {...p}>
-        <path d="M12 3.5 5 6v5.5c0 4.4 3 7.6 7 9 4-1.4 7-4.6 7-9V6l-7-2.5Z"/>
-        <path d="m9 12 2 2 4-4"/>
-    </Svg>
-);
-
 export const LogoutIcon = (p: IconProps) => (
     <Svg {...p}>
         <path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14M10 16l-4-4 4-4M6 12h10"/>

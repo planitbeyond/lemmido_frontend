@@ -307,7 +307,7 @@ export default function AdminDashboard({ adminName }: { adminName: string }) {
         >
             <section className={base.greeting}>
                 <div>
-                    <h1>Admin dashboard</h1>
+                    <h1>Dashboard</h1>
                     <p>Signed in as {adminName}. Times are in India time.</p>
                 </div>
                 <button type="button" className={base.btnOutline} onClick={reloadAll}>Refresh</button>
