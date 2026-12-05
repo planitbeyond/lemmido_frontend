@@ -3,8 +3,11 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { MIN_NOTICE_HOURS } from "../../lib/booking-dates";
+import { COUNTRIES, formatMoney, roundCharge } from "../../lib/currency";
+import { useCountry } from "../../lib/use-country";
 import BookingDatePicker from "../booking-date-picker";
 import BookingTimeSelect, { to12Hour } from "../booking-time-select";
+import CountrySelect from "../country-select";
 import { ArrowLeft, ArrowRight, MapPin } from "../landing/icons";
 import { PlaceIcon, QuoteSubmitted } from "../ride-form/booking-shared";
 import { type PickedLocation } from "../ride-form/kerala";
@@ -13,6 +16,9 @@ import wizard from "../ride-form/booking-wizard.module.css";
 import BookingForm from "./booking-form";
 import ContactDetails from "./contact-details";
 import styles from "./guided-tours.module.css";
+
+// Always has INR; a currency is missing while there's no exchange rate for it
+type Prices = { INR: number } & Record<string, number | undefined>;
 
 type Tab = "packages" | "staycations" | "custom";
 
@@ -25,8 +31,8 @@ type TourPackage = {
     nights: number;
     maxPeople: number | null;
     image: string | null;
-    // Paise; null if the package has no price yet
-    pricePerPerson: number | null;
+    // Per person, in minor units by currency; null if the package has no price yet
+    prices: Prices | null;
 };
 
 // A staycation from GET /staycations (backend: packages/db/config/staycations.json)
@@ -38,8 +44,8 @@ type Staycation = {
     maxGuests: number | null;
     minNights: number;
     image: string | null;
-    // Paise; null if the staycation has no price yet
-    pricePerNight: number | null;
+    // Per night, in minor units by currency; null if the staycation has no price yet
+    prices: Prices | null;
 };
 
 // What a card shows, for a package or a staycation alike
@@ -51,8 +57,7 @@ type Offer = {
     // Not shown when null
     duration: string | null;
     place: string;
-    // Paise
-    price: number | null;
+    prices: Prices | null;
     priceUnit: "person" | "night";
     // Most people one booking can take; null if there's no limit
     maxPeople: number | null;
@@ -70,8 +75,6 @@ const FALLBACK_PHOTOS = [
     "/landing/about-walk.jpg",
 ];
 
-const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
-
 function plural(count: number, word: string, many = `${word}s`) {
     return `${count} ${count === 1 ? word : many}`;
 }
@@ -84,7 +87,7 @@ function packageOffer(p: TourPackage): Offer {
         image: p.image,
         duration: plural(p.days, "day"),
         place: "Kerala",
-        price: p.pricePerPerson,
+        prices: p.prices,
         priceUnit: "person",
         maxPeople: p.maxPeople,
     };
@@ -98,7 +101,7 @@ function staycationOffer(s: Staycation): Offer {
         image: s.image,
         duration: null,
         place: s.location,
-        price: s.pricePerNight,
+        prices: s.prices,
         priceUnit: "night",
         maxPeople: s.maxGuests,
         hasDays: true,
@@ -567,14 +570,19 @@ type PriceDetailsProps = { offer: Offer; travellers: number; days: number; submi
 // The booking's price, in the companion booking's Price Details card, with the button that sends it.
 // A package is priced per person; a staycation per night, each day of the stay counted as a night.
 function PriceDetails({ offer, travellers, days, submitted }: PriceDetailsProps) {
-    const money = (paise: number) => rupees.format(paise / 100);
+    const [country] = useCountry();
+    const localCurrency = COUNTRIES.find((c) => c.code === country)!.currency;
+    const currency = offer.prices?.[localCurrency] === undefined ? "INR" : localCurrency;
+    const price = offer.prices?.[currency] ?? null;
+    const money = (amount: number) => formatMoney(amount, currency);
     const perNight = offer.priceUnit === "night";
     const count = perNight ? days : Math.min(travellers, travellerLimit(offer));
-    const total = offer.price === null ? null : offer.price * count;
+    const total = price === null ? null : roundCharge(price * count, currency);
 
     return (
         <div className={`${wizard.priceCard} ${styles.priceDetails}`} aria-live="polite">
             <h2>Price Details</h2>
+            {price !== null && <CountrySelect disabled={submitted}/>}
             <dl className={wizard.priceRows}>
                 {perNight ? (
                     <>
@@ -587,12 +595,12 @@ function PriceDetails({ offer, travellers, days, submitted }: PriceDetailsProps)
                         <div><dt>Travellers</dt><dd>{plural(count, "person", "people")}</dd></div>
                     </>
                 )}
-                {offer.price !== null && total !== null && (
+                {price !== null && total !== null && (
                     <>
                         <div>
                             <dt>
                                 {perNight ? "Stay" : "Package"}
-                                <small>{plural(count, perNight ? "night" : "person", perNight ? "nights" : "people")} at {money(offer.price)}</small>
+                                <small>{plural(count, perNight ? "night" : "person", perNight ? "nights" : "people")} at {money(price)}</small>
                             </dt>
                             <dd>{money(total)}</dd>
                         </div>

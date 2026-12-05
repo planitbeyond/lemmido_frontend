@@ -3,12 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { authClient } from "../../lib/auth-client";
 import { AuthCard, Field, logIn, postJson, safeCallback } from "./auth-shared";
 import styles from "./auth.module.css";
 import CodeInput from "./code-input";
 
 // Sign up with the same fields as Cognito's hosted sign-up (username, email,
-// password twice), then the code Cognito emails, then straight in: the account is
+// password twice) plus the customer's full name, then the code Cognito emails, then straight in: the account is
 // logged in with the password just chosen.
 export default function SignupForm() {
     const router = useRouter();
@@ -16,18 +17,21 @@ export default function SignupForm() {
     const loginHref = `/login?callbackURL=${encodeURIComponent(callbackURL)}`;
     // Kept between the two steps: the code is confirmed for this username, and the
     // password logs the new account in
-    const [account, setAccount] = useState<{ username: string; password: string; sentTo: string } | null>(null);
+    const [account, setAccount] = useState<{ name: string; username: string; password: string; sentTo: string } | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
 
-    async function finish(username: string, password: string) {
+    async function finish(name: string, username: string, password: string) {
         const problem = await logIn(username, password);
         if (problem) {
             // The account exists and is confirmed; only the automatic log in failed
             router.replace(`${loginHref}&created=1`);
             return;
         }
+        // The name typed here is what the dashboard and top bar show. Saved on our own
+        // user too, so it doesn't depend on Cognito putting `name` in the ID token.
+        await authClient.updateUser({ name }).catch(() => undefined);
         router.replace(callbackURL);
         router.refresh();
     }
@@ -35,6 +39,7 @@ export default function SignupForm() {
     async function handleSignUp(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
+        const name = String(data.get("name") ?? "").trim();
         const username = String(data.get("username") ?? "").trim();
         const email = String(data.get("email") ?? "").trim();
         const password = String(data.get("password") ?? "");
@@ -44,15 +49,15 @@ export default function SignupForm() {
         }
         setError(null);
         setBusy(true);
-        const result = await postJson<{ confirmed: boolean; sentTo: string }>("/api/signup", { username, email, password });
+        const result = await postJson<{ confirmed: boolean; sentTo: string }>("/api/signup", { name, username, email, password });
         if (result.error) {
             setError(result.error);
             setBusy(false);
             return;
         }
         // A pool that confirms accounts by itself needs no code
-        if (result.confirmed) return finish(username, password);
-        setAccount({ username, password, sentTo: result.sentTo });
+        if (result.confirmed) return finish(name, username, password);
+        setAccount({ name, username, password, sentTo: result.sentTo });
         setBusy(false);
     }
 
@@ -69,7 +74,7 @@ export default function SignupForm() {
             setBusy(false);
             return;
         }
-        await finish(account.username, account.password);
+        await finish(account.name, account.username, account.password);
     }
 
     async function resend() {
@@ -103,6 +108,7 @@ export default function SignupForm() {
     return (
         <AuthCard title="Sign Up" lead="Create your account to book and track our services">
             <form className={styles.form} onSubmit={handleSignUp}>
+                <Field label="Full Name" name="name" type="text" autoComplete="name" placeholder="Enter your full name"/>
                 <Field label="Username" name="username" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="Enter your username"/>
                 <Field label="Email Address" name="email" type="email" autoComplete="email" placeholder="name@example.com"/>
                 <Field label="Password" name="password" type="password" autoComplete="new-password" placeholder="Enter your password"/>

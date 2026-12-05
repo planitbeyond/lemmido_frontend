@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { authClient } from "../../lib/auth-client";
+import { formatMoney } from "../../lib/currency";
 import { ArrowLeft, Phone, WhatsApp } from "../landing/icons";
+import PayButton from "../pay-button";
 import { WHATSAPP_URL } from "../landing/site-header";
 import { PhoneIcon } from "./dashboard-icons";
 import TrackingMap from "./tracking-map";
@@ -66,10 +68,6 @@ const CLOSED: Record<string, string> = {
     cancelled: "This booking was cancelled",
 };
 
-function formatMoney(amount: number, currency: string) {
-    return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(amount / 100);
-}
-
 // India time, where every job happens
 function formatWhen(iso: string, withDay = true) {
     return new Date(iso).toLocaleString("en-IN", {
@@ -87,7 +85,8 @@ function ago(ms: number) {
 }
 
 // The booking from the backend, with the helper and a tracking token
-function useBookingDetails(bookingId: string, signedIn: boolean) {
+// `version` changes to load it again, after paying
+function useBookingDetails(bookingId: string, signedIn: boolean, version: number) {
     const [loaded, setLoaded] = useState<Details | { error: string } | null>(null);
     useEffect(() => {
         if (!signedIn) return;
@@ -107,7 +106,7 @@ function useBookingDetails(bookingId: string, signedIn: boolean) {
             if (error.name !== "AbortError") setLoaded({ error: error.message });
         });
         return () => controller.abort();
-    }, [bookingId, signedIn]);
+    }, [bookingId, signedIn, version]);
     return loaded;
 }
 
@@ -166,8 +165,7 @@ function timeline(b: Booking, hasHelper: boolean): Step[] {
     const started = b.jobStatus === "in_progress" || b.jobStatus === "running_over" || b.jobStatus === "completed";
     const completed = b.jobStatus === "completed";
     const awaiting =
-        b.approvalStatus === "awaiting_payment" ? `Payment due${b.payBy ? ` by ${formatWhen(b.payBy)}` : ""}`
-        : b.approvalStatus === "pending_approval" ? "Our team is checking the price"
+        b.approvalStatus === "pending_approval" ? "Our team is checking the price"
         : b.approvalStatus === "quoted" ? "Your quote is ready to accept"
         : b.approvalStatus === "accepted" ? "Quote accepted, waiting for payment"
         : undefined;
@@ -228,7 +226,6 @@ function readDescription(description: string | null) {
 // The pill on the booking details card
 function approvalLabel(b: Booking) {
     switch (b.approvalStatus) {
-        case "awaiting_payment": return "Payment due";
         case "pending_approval": return "Awaiting approval";
         case "quoted": return "Quote ready";
         case "accepted": return "Quote accepted";
@@ -239,7 +236,8 @@ function approvalLabel(b: Booking) {
 
 export default function BookingDetails({ bookingId }: { bookingId: string }) {
     const { data: session, isPending } = authClient.useSession();
-    const loaded = useBookingDetails(bookingId, Boolean(session));
+    const [version, setVersion] = useState(0);
+    const loaded = useBookingDetails(bookingId, Boolean(session), version);
     const details = loaded && "booking" in loaded ? loaded : null;
     const { live, connected } = useHelperLocation(details?.tracking?.token);
     const now = useNow(10_000);
@@ -312,6 +310,17 @@ export default function BookingDetails({ bookingId }: { bookingId: string }) {
                     <div className={styles.price}>
                         {b.quoteAmount !== null ? formatMoney(b.quoteAmount, b.currency) : "Quote to follow"}
                         <small>{b.paymentStatus === "paid" ? "Paid" : b.paymentStatus === "late" ? "Payment late" : "Not paid yet"}</small>
+                        {b.approvalStatus === "accepted" && b.quoteAmount !== null && b.paymentStatus === "unpaid" && (
+                            <div className={styles.pay}>
+                                <PayButton
+                                    bookingId={b.bookingId}
+                                    label={`Pay ${formatMoney(b.quoteAmount, b.currency)}`}
+                                    className={styles.btnRed}
+                                    errorClassName={styles.error}
+                                    onSettled={() => setVersion((v) => v + 1)}
+                                />
+                            </div>
+                        )}
                     </div>
                 </div>
 

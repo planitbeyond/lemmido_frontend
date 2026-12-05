@@ -663,10 +663,15 @@
     color: var(--muted);
 }
 
+/* The same shade as .notice */
 .error {
     margin: 0;
+    width: fit-content;
+    padding: 8px 12px;
+    border-radius: 5px;
+    background: rgba(135, 46, 124, 0.19);
     font-size: 14px;
-    color: #b00020;
+    color: #65235d;
 }
 
 /* Step 3: date and time */
@@ -870,6 +875,82 @@
     max-width: 520px;
     font-size: 14px;
     line-height: 1.6;
+}
+
+/* The booked trip, like a ticket: From and To on top, the date and the rest below */
+.trip {
+    border: 1px solid rgba(135, 46, 124, 0.25);
+    border-radius: 10px;
+    background: #fff;
+    overflow: hidden;
+}
+
+.tripRoute {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr);
+    gap: 14px;
+    align-items: center;
+    padding: 18px 20px;
+}
+
+.tripPlace {
+    display: flex;
+    flex-direction: column;
+    overflow-wrap: anywhere;
+}
+
+.tripPlace small,
+.tripFacts dt {
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--grey);
+}
+
+.tripPlace .placeName {
+    font-size: 18px;
+    font-weight: 600;
+}
+
+/* A dashed line with the car in the middle */
+.tripLine {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.tripLine::before,
+.tripLine::after {
+    content: "";
+    flex: 1;
+    border-top: 2px dashed var(--red);
+}
+
+.tripLine .dateBadge svg {
+    width: 22px;
+    height: 22px;
+}
+
+.tripFacts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 32px;
+    margin: 0;
+    padding: 14px 20px;
+    border-top: 1px dashed rgba(135, 46, 124, 0.35);
+    background: rgba(135, 46, 124, 0.06);
+}
+
+.tripFacts dd {
+    margin: 0;
+    font-weight: 600;
+    line-height: 20px;
+    color: #141414;
+}
+
+@media (max-width: 480px) {
+    .tripRoute {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 /* Buttons */
@@ -1173,11 +1254,11 @@
     color: var(--grey);
 }
 
-/* The date beside a calendar in a 32px pink circle, 9px apart */
+/* An icon and its text, starting where the place names do */
 .dateRow {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 7px;
     line-height: 28px;
 }
 
@@ -1185,10 +1266,6 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    background: #ffc5f7;
 }
 
 .dateBadge img,
@@ -1201,9 +1278,9 @@
     color: var(--red);
 }
 
-/* Lines under a badge row start where its text does (32px badge + 9px gap) */
+/* Lines under an icon row start where its text does (16px icon + 7px gap) */
 .afterBadge {
-    padding-left: 41px;
+    padding-left: 23px;
 }
 
 .reviewNotes {

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { loadGoogleMaps } from "../../lib/google-maps";
 import { isInKerala, KERALA_BOUNDS, type PickedLocation } from "./kerala";
+import styles from "./booking-wizard.module.css";
 
 // Wait this long after the last keystroke before asking Google for suggestions
 const SEARCH_DELAY_MS = 250;
@@ -278,7 +279,7 @@ export default function PlaceSearch({ label, value, onChange, active, onFocus, i
                 )}
             </div>
             {(loadError || pickError) && (
-                <span role="alert" style={{ fontSize: 14, color: "#b00020" }}>{loadError ?? pickError}</span>
+                <span role="alert" className={styles.error}>{loadError ?? pickError}</span>
             )}
         </div>
     );

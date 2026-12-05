@@ -39,7 +39,7 @@ const NOTES_MAX = 500;
 
 export default function PropertyForm() {
     const [whoFor, setWhoFor] = useState<WhoFor>("self");
-    // Prefilled from the login when booking for yourself; still editable
+    // The phone is prefilled from the login when booking for yourself; still editable
     const { data: session } = authClient.useSession();
     const account = accountDetails(session?.user as { name?: string | null; phoneNumber?: string | null } | undefined);
     const [details, setDetails] = useState<Details>(EMPTY_DETAILS);
@@ -54,7 +54,7 @@ export default function PropertyForm() {
         setWhoFor(value);
         if (value === "self") {
             setDetails(account);
-        } else if (details.name === account.name && details.phone === account.phone) {
+        } else if (whoFor === "self") {
             // Someone else's booking: don't keep your own details in their fields
             setDetails(EMPTY_DETAILS);
         }

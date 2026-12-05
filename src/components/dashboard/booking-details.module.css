@@ -39,10 +39,15 @@
     color: var(--muted);
 }
 
+/* The same shade as the booking form's notices */
 .error {
     margin-top: 12px;
+    width: fit-content;
+    padding: 8px 12px;
+    border-radius: 5px;
+    background: rgba(135, 46, 124, 0.19);
     font-size: 14px;
-    color: #b00020;
+    color: var(--red-dark);
 }
 
 .back {
@@ -93,6 +98,18 @@
     font-size: 12px;
     font-weight: 500;
     color: var(--muted);
+}
+
+.pay {
+    max-width: 320px;
+    font-size: 13px;
+    font-weight: 500;
+    text-align: right;
+}
+
+.pay .error {
+    margin-left: auto;
+    text-align: left;
 }
 
 .closed {
@@ -200,7 +217,7 @@
 .mapError {
     padding: 20px;
     font-size: 14px;
-    color: #b00020;
+    color: var(--red);
 }
 
 .mapBar {

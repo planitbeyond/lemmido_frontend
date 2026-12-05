@@ -25,6 +25,8 @@ type Props = {
           leadMinutes?: number;
           // Called with the picked day as YYYY-MM-DD, or undefined when cleared
           onChange?: (day: string | undefined) => void;
+          // The day picked at first, YYYY-MM-DD (e.g. a booking restored after signing in)
+          defaultValue?: string;
           // Fills the picked day and shades the days after it, this many days in all
           // (e.g. a 3-day trip from the 28th shades the 28th to the 30th)
           spanDays?: number;
@@ -139,7 +141,8 @@ export default function BookingDatePicker(props: Props) {
     const taskMinutes = props.mode === "range" ? undefined : props.taskMinutes;
     const leadMinutes = props.mode === "range" ? undefined : props.leadMinutes;
     const unavailableDates = useUnavailableDates(earliest, lastDayValue, taskMinutes, leadMinutes);
-    const [day, setDay] = useState<Date | undefined>();
+    const initialDay = props.mode === "range" ? undefined : props.defaultValue;
+    const [day, setDay] = useState<Date | undefined>(() => (initialDay ? parseDateInputValue(initialDay) : undefined));
     const [range, setRange] = useState<DateRange | undefined>();
 
     // Today depends on the user's clock, so the calendar only renders in the browser
@@ -154,7 +157,7 @@ export default function BookingDatePicker(props: Props) {
         ...unavailableDates.map(parseDateInputValue),
     ];
     const calendar = {
-        defaultMonth: firstDay,
+        defaultMonth: day && day > firstDay ? day : firstDay,
         startMonth: firstDay,
         endMonth: lastMonth,
         disabled,

@@ -49,8 +49,10 @@ export type Trip = {
     // and a one-way driver doesn't wait
     roundTrip: boolean;
     onSiteMinutes: number;
-    currency: string;
+    // In INR
     quote: Quote;
+    // The same quote in each currency it can be paid in; always has INR
+    quotes: Record<string, Quote | undefined>;
 };
 
 export type TripState =

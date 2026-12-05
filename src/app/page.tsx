@@ -25,10 +25,10 @@ const features = [
 ];
 
 const steps = [
-    { title: "Choose a Service", text: "Pick from our range of services like hospital visits, driver, and more." },
-    { title: "Get a Quote or Request", text: "Enter details and get an instant quote, or submit for approval." },
-    { title: "We Assign a Helper", text: "Our team carefully assigns a verified and trained helper." },
-    { title: "Track Live", text: "Stay updated with real-time tracking and service status." },
+    { icon: "/landing/process-service.png", title: "Choose a Service", text: "Pick from our range of services like hospital visits, driver, and more." },
+    { icon: "/landing/process-quote.png", title: "Get a Quote", text: "Enter details and get an instant quote, or submit for approval." },
+    { icon: "/landing/process-helper.png", title: "Get Your Helper", text: "Our team carefully assigns a verified and trained helper." },
+    { icon: "/landing/process-track.png", title: "Track Live", text: "Stay updated with real-time tracking and service status." },
 ];
 
 const quickLinks = [
@@ -148,8 +148,8 @@ export default function Page() {
                 </section>
 
                 {/* Process */}
-                <section className={styles.section}>
-                    <div className={`${styles.container} ${styles.process}`}>
+                <section className={`${styles.section} ${styles.process}`}>
+                    <div className={`${styles.container} ${styles.processInner}`}>
                         <div className={styles.processIntro}>
                             <p className={styles.eyebrow}>Our Process</p>
                             <h2 className={styles.h2}>Simple Steps.<br/>Complete Peace of Mind.</h2>
@@ -157,8 +157,18 @@ export default function Page() {
                         <ol className={styles.steps}>
                             {steps.map((step, i) => (
                                 <li key={step.title}>
-                                    <h3><span>{i + 1}</span>{step.title}</h3>
-                                    <p>{step.text}</p>
+                                    {i < steps.length - 1 && (
+                                        <svg className={styles.stepLine} viewBox="0 0 278 99" preserveAspectRatio="none" aria-hidden="true">
+                                            <path d="M45 38Q103 115 218 71" vectorEffect="non-scaling-stroke"/>
+                                        </svg>
+                                    )}
+                                    <div className={styles.stepIcon}>
+                                        <Image src={step.icon} alt="" fill sizes="114px"/>
+                                    </div>
+                                    <div className={styles.stepText}>
+                                        <h3>{step.title}</h3>
+                                        <p>{step.text}</p>
+                                    </div>
                                 </li>
                             ))}
                         </ol>

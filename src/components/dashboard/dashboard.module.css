@@ -61,9 +61,14 @@
     font-weight: 400;
 }
 
+/* The same shade as the booking form's notices */
 .error {
+    width: fit-content;
+    padding: 8px 12px;
+    border-radius: 5px;
+    background: rgba(135, 46, 124, 0.19);
     font-size: 14px;
-    color: #b00020;
+    color: var(--red-dark);
 }
 
 /* Sidebar: a bar along the top on phones, a rail down the side from tablet up */

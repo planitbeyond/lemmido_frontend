@@ -53,9 +53,9 @@ export const auth = betterAuth({
       // token calls the username `cognito:username`, so users without a name
       // attribute were saved with an empty name. Fall back further here.
       mapProfileToUser: (profile) => ({ name: cognitoName(profile) }),
-      // The app has no way to edit the name, so keep it in step with Cognito
-      // (this also fills in names saved empty before the fallback existed)
-      overrideUserInfoOnSignIn: true,
+      // Not overridden on later sign-ins: the full name from sign-up is saved on our
+      // user, and a token without `name` would put the username back in its place
+      overrideUserInfoOnSignIn: false,
     },
   },
 });

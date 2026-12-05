@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authClient } from "../../lib/auth-client";
+import { formatMoney } from "../../lib/currency";
 import { ArrowRight } from "../landing/icons";
 import {
     BellIcon,
@@ -71,8 +72,6 @@ const CLOSED = ["denied", "declined", "expired", "cancelled"];
 // What the customer should know about a booking, and how loudly
 function statusOf(b: Booking): { label: string; tone: Tone } {
     switch (b.approvalStatus) {
-        case "awaiting_payment":
-            return { label: "Payment due", tone: "red" };
         case "pending_approval":
             return { label: "Awaiting approval", tone: "amber" };
         case "quoted":
@@ -183,10 +182,6 @@ function recipientOf(b: Booking): Recipient | null {
 
 function isUpcoming(b: Booking, now: number) {
     return !CLOSED.includes(b.approvalStatus) && b.jobStatus !== "completed" && Date.parse(b.endsAt) >= now;
-}
-
-function formatMoney(amount: number, currency: string) {
-    return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(amount / 100);
 }
 
 // India time, where every job happens: "06:00 AM Sun, 08 Sep 2027"
@@ -398,8 +393,8 @@ export default function Dashboard() {
     const [featured, ...moreUpcoming] = upcoming.slice(0, upcomingShown);
     const history = past.slice(0, historyShown);
 
-    // Bookings waiting on the customer: a payment or a quote to accept
-    const needsAction = bookings.filter((b) => b.approvalStatus === "awaiting_payment" || b.approvalStatus === "quoted");
+    // Bookings waiting on the customer: a quote to accept
+    const needsAction = bookings.filter((b) => b.approvalStatus === "quoted");
 
     const signOut = () => authClient.signOut({ fetchOptions: { onSuccess: () => router.push("/") } });
 

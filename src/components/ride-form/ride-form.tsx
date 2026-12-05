@@ -1,13 +1,18 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Image, { getImageProps } from "next/image";
 import { preload } from "react-dom";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { authClient } from "../../lib/auth-client";
+import { COUNTRIES, formatMoney, type Country } from "../../lib/currency";
+import { useCountry } from "../../lib/use-country";
 import { MIN_NOTICE_HOURS, parseDateInputValue, toDateInputValue } from "../../lib/booking-dates";
 import BookingDatePicker from "../booking-date-picker";
 import BookingTimeSelect from "../booking-time-select";
+import CountrySelect from "../country-select";
+import PayButton from "../pay-button";
 import type { PickedLocation } from "./kerala";
 import PlaceSearch from "./place-search";
 import RideMap from "./ride-map";
@@ -38,8 +43,6 @@ type SavedBooking = {
     approvalMode: Quote["approvalMode"];
     quoteAmount: number | null;
     currency: string;
-    // Path A: pay by then, or the booking lapses
-    payBy: string | null;
 };
 
 type Field = "from" | "to";
@@ -113,12 +116,6 @@ function hourOptions(min: number) {
     return Array.from({ length: 10 }, (_, i) => i).filter((h) => h >= min);
 }
 
-// An amount in minor units (paise) as money, e.g. ₹1,945
-function formatMoney(amount: number, currency: string) {
-    return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 2, minimumFractionDigits: 0 })
-        .format(amount / 100);
-}
-
 // YYYY-MM-DD, `days` - 1 days after `date`: the last day of a job that starts on `date`
 function lastDayOf(date: string, days: number) {
     const day = parseDateInputValue(date);
@@ -161,10 +158,78 @@ async function timeProblem(date: string, time: string, taskMinutes: number | und
     return data.available ? null : "No helper is free at that time any more. Please pick another one.";
 }
 
+const SIGN_IN_ERROR = "Please sign in to book.";
+
+// What was filled in, kept while the customer signs in or signs up from the review
+// step, so they come back to it as they left it. Per tab (sessionStorage), per service.
+type Draft = {
+    savedAt: number;
+    whoFor: WhoFor;
+    details: Details;
+    from: PickedLocation | null;
+    to: PickedLocation | null;
+    landmarks: Record<Field, boolean>;
+    hoursInput: string;
+    vehicleSource: VehicleSource;
+    roundTripPicked: boolean;
+    days: number;
+    date: string | undefined;
+    // Airport transfer: which way, and which airport
+    airportDirection?: AirportDirection;
+    airportCode?: string;
+    // Every form field by name, for the ones the browser keeps (gender, extras, time…)
+    fields: Record<string, string>;
+};
+
+// Where the sign-in page sends the customer back to: ?resume restores the draft
+const RESUME_PARAM = "resume";
+// An older draft is dropped: its day and time have likely gone
+const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+const draftKey = (kind: Kind) => `lemmido:booking-draft:${kind}`;
+
+// The saved draft as stored, only when the page was opened to resume it. A string, so
+// useSyncExternalStore sees the same value on every read.
+function storedDraft(kind: Kind): string | null {
+    try {
+        return new URLSearchParams(window.location.search).has(RESUME_PARAM) ? sessionStorage.getItem(draftKey(kind)) : null;
+    } catch {
+        return null;
+    }
+}
+
+function parseDraft(stored: string | null): Draft | null {
+    try {
+        const draft = JSON.parse(stored ?? "null") as Draft | null;
+        return draft && Date.now() - draft.savedAt < DRAFT_MAX_AGE_MS ? draft : null;
+    } catch {
+        return null;
+    }
+}
+
+// Nothing to listen to: the draft is read once, when the page opens
+const noSubscription = () => () => {};
+
+function writeDraft(kind: Kind, draft: Omit<Draft, "savedAt">) {
+    try {
+        sessionStorage.setItem(draftKey(kind), JSON.stringify({ ...draft, savedAt: Date.now() }));
+    } catch {
+        // Storage blocked (e.g. private mode): they'll sign in and fill it in again
+    }
+}
+
+function clearDraft(kind: Kind) {
+    try {
+        sessionStorage.removeItem(draftKey(kind));
+    } catch {
+        // Nothing to clear
+    }
+}
+
 async function saveBooking(booking: Record<string, unknown>): Promise<SavedBooking> {
     // A short-lived token that tells the backend who is booking
     const tokenRes = await fetch("/api/rt-token");
-    if (tokenRes.status === 401) throw new Error("Please sign in to book.");
+    if (tokenRes.status === 401) throw new Error(SIGN_IN_ERROR);
     if (!tokenRes.ok) throw new Error(`Couldn't check you're signed in (HTTP ${tokenRes.status}).`);
     const { token }: { token: string } = await tokenRes.json();
 
@@ -212,16 +277,26 @@ function preloadVehicleImages() {
     }
 }
 
+// Back from signing in (?resume) with a draft: the form starts again from it, on the review step
 export default function RideForm({ kind }: Props) {
+    // None on the server, so the page renders fresh there and switches to the draft in the browser
+    const stored = useSyncExternalStore(noSubscription, () => storedDraft(kind), () => null);
+    const draft = useMemo(() => parseDraft(stored), [stored]);
+    return <RideFormSteps key={draft ? "restored" : "new"} kind={kind} draft={draft}/>;
+}
+
+function RideFormSteps({ kind, draft }: Props & { draft: Draft | null }) {
+    const router = useRouter();
+    const pathname = usePathname();
     preloadVehicleImages();
     const formRef = useRef<HTMLFormElement>(null);
     const stepRefs = useRef<(HTMLFieldSetElement | null)[]>([]);
-    const [step, setStep] = useState(0);
-    const [whoFor, setWhoFor] = useState<WhoFor>("self");
-    // Prefilled from the login when booking for yourself; still editable
-    const { data: session } = authClient.useSession();
+    const [step, setStep] = useState(draft ? REVIEW_STEP : 0);
+    const [whoFor, setWhoFor] = useState<WhoFor>(draft?.whoFor ?? "self");
+    // The phone is prefilled from the login when booking for yourself; still editable
+    const { data: session, isPending: sessionPending } = authClient.useSession();
     const account = accountDetails(session?.user as { name?: string | null; phoneNumber?: string | null } | undefined);
-    const [details, setDetails] = useState<Details>(EMPTY_DETAILS);
+    const [details, setDetails] = useState<Details>(draft?.details ?? EMPTY_DETAILS);
     // The session loads after the first render: fill the details once it arrives
     const [filledFromAccount, setFilledFromAccount] = useState(false);
     if (session && !filledFromAccount) {
@@ -233,17 +308,17 @@ export default function RideForm({ kind }: Props) {
         setWhoFor(value);
         if (value === "self") {
             setDetails(account);
-        } else if (details.name === account.name && details.phone === account.phone) {
+        } else if (whoFor === "self") {
             // Someone else's booking: don't keep your own details in their fields
             setDetails(EMPTY_DETAILS);
         }
     }
-    const [fromPicked, setFrom] = useState<PickedLocation | null>(null);
-    const [toPicked, setTo] = useState<PickedLocation | null>(null);
+    const [fromPicked, setFrom] = useState<PickedLocation | null>(draft?.from ?? null);
+    const [toPicked, setTo] = useState<PickedLocation | null>(draft?.to ?? null);
     // Airport transfer: which way, and the airport, which is that end of the trip
     const isAirport = kind === "airport_transfer";
-    const [airportDirection, setAirportDirection] = useState<AirportDirection>("to");
-    const [airportCode, setAirportCode] = useState(AIRPORTS[0].code);
+    const [airportDirection, setAirportDirection] = useState<AirportDirection>(draft?.airportDirection ?? "to");
+    const [airportCode, setAirportCode] = useState(draft?.airportCode ?? AIRPORTS[0].code);
     const airport = airportByCode(airportCode);
     // The airport's end of the trip; the customer picks the other one
     const airportField: Field | null = isAirport ? airportDirection : null;
@@ -252,26 +327,30 @@ export default function RideForm({ kind }: Props) {
     // The field a map click fills: for an airport transfer, always the customer's end
     const [activeFieldPicked, setActiveField] = useState<Field>("from");
     const activeField: Field = airportField ? (airportField === "to" ? "from" : "to") : activeFieldPicked;
-    const [landmarks, setLandmarks] = useState<Record<Field, boolean>>({ from: false, to: false });
+    const [landmarks, setLandmarks] = useState<Record<Field, boolean>>(draft?.landmarks ?? { from: false, to: false });
     const [error, setError] = useState<string | null>(null);
     const [submitted, setSubmitted] = useState<Ride | null>(null);
+    // Where the customer pays from, which sets the currency
+    const [country] = useCountry();
     const [saving, setSaving] = useState(false);
+    // On the payment step, with no payment under way: the booking can still be changed
+    const [canLeavePayment, setCanLeavePayment] = useState(false);
     // Checking the picked time is still free before moving on
     const [checking, setChecking] = useState(false);
     // What the review step lists, read from the form when it opens
-    const [review, setReview] = useState<Record<string, string>>({});
-    const [date, setDate] = useState<string | undefined>();
+    const [review, setReview] = useState<Record<string, string>>(draft?.fields ?? {});
+    const [date, setDate] = useState<string | undefined>(draft?.date);
     // Service hours for a companion, waiting time for a driver
-    const [hoursInput, setHoursInput] = useState(isDriverKind(kind) ? "0" : "");
-    const [vehicleSource, setVehicleSource] = useState<VehicleSource>("ours");
+    const [hoursInput, setHoursInput] = useState(draft?.hoursInput ?? (isDriverKind(kind) ? "0" : ""));
+    const [vehicleSource, setVehicleSource] = useState<VehicleSource>(draft?.vehicleSource ?? "ours");
     // Driver in our vehicle: bring the customer back to the pickup. A driver in the
     // customer's vehicle always does, to take the car home.
-    const [roundTripPicked, setRoundTripPicked] = useState(false);
+    const [roundTripPicked, setRoundTripPicked] = useState(draft?.roundTripPicked ?? false);
     const roundTrip = isDriverKind(kind) && (vehicleSource === "customer" || roundTripPicked);
     // A one-way driver drops the customer off and leaves, so there's no waiting time
     const hasOnSiteTime = !isDriverKind(kind) || roundTrip;
     // Driver: a job over several days, the same driver throughout (an admin prices it)
-    const [days, setDays] = useState(1);
+    const [days, setDays] = useState(draft?.days ?? 1);
     const isMultiDay = kind === "driver" && days > 1;
     const endDate = isMultiDay && date ? lastDayOf(date, days) : undefined;
     const hoursField = HOURS_FIELD[kind];
@@ -396,6 +475,8 @@ export default function RideForm({ kind }: Props) {
     // Back to an earlier step, from the step tracker
     function goToStep(target: number) {
         setError(null);
+        // Nothing is booked until it's paid, so it's submitted again after changing it
+        if (step === DONE_STEP) setSubmitted(null);
         setStep(target);
     }
 
@@ -410,8 +491,14 @@ export default function RideForm({ kind }: Props) {
         // A later step can undo an earlier one (another vehicle changes the free times)
         if (!check(0, REVIEW_STEP - 1) || !trip || !from || !to || !date) return;
         const data = new FormData(event.currentTarget);
+        // Signed out: sign in (or up) first, then back to this review step as it is
+        if (!session && !sessionPending) {
+            goToSignIn(data);
+            return;
+        }
         const time = String(data.get("time"));
         setSaving(true);
+        setError(null);
         try {
             // The notice period, a full day and a free helper are checked again by the backend
             const booking = await saveBooking({
@@ -428,6 +515,7 @@ export default function RideForm({ kind }: Props) {
                 ...(kind === "companion" ? { companionPurpose: data.get("companionPurpose") } : {}),
                 ...(kind === "hospital_visit" ? { companionPurpose: "hospital" } : {}),
                 description: describe(data),
+                country,
             });
             setSubmitted({
                 from,
@@ -442,14 +530,40 @@ export default function RideForm({ kind }: Props) {
                 endDate,
                 booking,
             });
+            clearDraft(kind);
             // Paid on the site: on to payment. A quote request stays on the review step,
             // whose price panel then says it's submitted.
             if (booking.approvalMode === "auto") setStep(DONE_STEP);
         } catch (saveError) {
-            setError(`Couldn't save the booking: ${(saveError as Error).message}`);
+            const { message } = saveError as Error;
+            // The session ran out while filling it in
+            if (message === SIGN_IN_ERROR) {
+                goToSignIn(data);
+                return;
+            }
+            setError(message === SIGN_IN_ERROR ? message : `Couldn't save the booking: ${message}`);
         } finally {
             setSaving(false);
         }
+    }
+
+    function goToSignIn(data: FormData) {
+        writeDraft(kind, {
+            whoFor,
+            details,
+            from: fromPicked,
+            to: toPicked,
+            landmarks,
+            hoursInput,
+            vehicleSource,
+            roundTripPicked,
+            days,
+            date,
+            airportDirection,
+            airportCode,
+            fields: Object.fromEntries([...data.entries()].map(([k, v]) => [k, String(v)])),
+        });
+        router.push(`/login?callbackURL=${encodeURIComponent(`${pathname}?${RESUME_PARAM}=1`)}`);
     }
 
     const nextLabel = step === REVIEW_STEP - 1 ? "Review" : "Continue";
@@ -463,8 +577,8 @@ export default function RideForm({ kind }: Props) {
                         <Image src="/booking/close.svg" alt="" width={24} height={24}/>
                     </Link>
                 </div>
-                {/* Back to a finished step, until the booking is sent */}
-                <Stepper steps={STEPS} step={step} onStepClick={step <= REVIEW_STEP && !saving ? goToStep : undefined}/>
+                {/* Back to a finished step, until the booking is paid */}
+                <Stepper steps={STEPS} step={step} onStepClick={(step === DONE_STEP ? canLeavePayment : !saving) ? goToStep : undefined}/>
 
                 <form ref={formRef} onSubmit={handleSubmit} noValidate className={styles.body} data-step={step === REVIEW_STEP ? "review" : undefined}>
                     {/* Every step stays mounted (only hidden), so going back keeps what was entered */}
@@ -507,7 +621,7 @@ export default function RideForm({ kind }: Props) {
                                         <div className={styles.radios}>
                                             {["Male", "Female"].map((gender, i) => (
                                                 <label key={gender} className={styles.radio}>
-                                                    <input type="radio" name="gender" value={gender} required={i === 0}/>
+                                                    <input type="radio" name="gender" value={gender} required={i === 0} defaultChecked={draft?.fields.gender === gender}/>
                                                     {gender}
                                                 </label>
                                             ))}
@@ -546,7 +660,7 @@ export default function RideForm({ kind }: Props) {
                                 <div className={styles.fieldRow} style={{ gap: "10px 50px" }}>
                                     {EXTRAS.map((extra) => (
                                         <label key={extra.value} className={styles.check}>
-                                            <input type="checkbox" name={extra.value}/>
+                                            <input type="checkbox" name={extra.value} defaultChecked={Boolean(draft?.fields[extra.value])}/>
                                             {extra.label}
                                         </label>
                                     ))}
@@ -600,7 +714,7 @@ export default function RideForm({ kind }: Props) {
                                         </label>
                                         <label className={styles.field}>
                                             <span>Flight number (optional)</span>
-                                            <input name="flightNumber" autoCapitalize="characters" autoComplete="off" placeholder="e.g. EK 530" className={styles.input}/>
+                                            <input name="flightNumber" autoCapitalize="characters" autoComplete="off" placeholder="e.g. EK 530" defaultValue={draft?.fields.flightNumber} className={styles.input}/>
                                         </label>
                                     </div>
                                 ) : (
@@ -627,6 +741,7 @@ export default function RideForm({ kind }: Props) {
                                         {landmarks[field] && (
                                             <input
                                                 name={field === "from" ? "fromLandmark" : "toLandmark"}
+                                                defaultValue={draft?.fields[field === "from" ? "fromLandmark" : "toLandmark"]}
                                                 aria-label={`${field === "from" ? "Pickup" : "Drop"} landmark`}
                                                 placeholder="e.g. Opposite the bus stand"
                                                 className={`${styles.input} ${styles.landmark}`}
@@ -638,7 +753,7 @@ export default function RideForm({ kind }: Props) {
                                 {kind === "companion" && (
                                     <label className={styles.field}>
                                         <span>Where to?<span className={styles.req}>*</span></span>
-                                        <select name="companionPurpose" required defaultValue="" className={styles.select}>
+                                        <select name="companionPurpose" required defaultValue={draft?.fields.companionPurpose ?? ""} className={styles.select}>
                                             <option value="" disabled>Pick one</option>
                                             {COMPANION_PURPOSES.map((purpose) => (
                                                 <option key={purpose.value} value={purpose.value}>{purpose.label}</option>
@@ -691,6 +806,7 @@ export default function RideForm({ kind }: Props) {
                                     taskMinutes={isMultiDay ? undefined : taskMinutes}
                                     leadMinutes={leadMinutes}
                                     onChange={setDate}
+                                    defaultValue={draft?.date}
                                 />
                             </div>
                             <div className={styles.stack} style={{ gap: 24, paddingTop: 4 }}>
@@ -724,6 +840,7 @@ export default function RideForm({ kind }: Props) {
                                     leadMinutes={leadMinutes}
                                     taskHint={taskHint}
                                     anyTime={needsAdmin}
+                                    defaultValue={draft?.fields.time}
                                 />
                             </div>
                         </div>
@@ -842,13 +959,15 @@ export default function RideForm({ kind }: Props) {
                                     {/* Inside the card, so both cards end level */}
                                     <label className={`${styles.field} ${styles.reviewSection} ${styles.reviewNotes}`}>
                                         Anything we should know?
-                                        <textarea name="description" rows={2} placeholder="Seats, luggage, stops…" className={styles.textarea}/>
+                                        <textarea name="description" rows={2} placeholder="Seats, luggage, stops…" defaultValue={draft?.fields.description} className={styles.textarea}/>
                                     </label>
                                 </section>
                             </div>
                             <PriceDetails
                                 kind={kind}
                                 state={tripState}
+                                error={error}
+                                country={country}
                                 saving={saving}
                                 overLimit={needsAdmin}
                                 multiDay={isMultiDay}
@@ -864,24 +983,42 @@ export default function RideForm({ kind }: Props) {
                                 icon={kind}
                                 total={STEPS.length}
                                 title={submitted.booking.approvalMode === "auto" ? "Payment" : "Request sent"}
-                                lead={`Booking ${submitted.booking.bookingId}`}
+                                lead="Complete the payment to book."
                             />
                             <div className={styles.done} role="status" style={{ marginTop: 20 }}>
-                                <p style={{ margin: 0 }}>
-                                    From {submitted.from.address} to {submitted.to.address} on {formatDay(submitted.date)} at {submitted.time} IST
-                                    {submitted.endDate ? `, until ${formatDay(submitted.endDate)}` : ""}
-                                    {submitted.serviceHours !== undefined && `, for ${submitted.serviceHours} h`}
-                                    {submitted.waitingHours ? `, waiting ${submitted.waitingHours} h` : ""}
-                                    {submitted.vehicleSource === "customer" ? ", in your vehicle" : ", in our vehicle"}
-                                    {submitted.roundTrip ? ", round trip" : ""}.
-                                </p>
+                                <section className={styles.trip} aria-label="Your trip">
+                                    <div className={styles.tripRoute}>
+                                        <div className={styles.tripPlace}>
+                                            <small>From</small>
+                                            <PlaceLines address={submitted.from.address}/>
+                                        </div>
+                                        <span className={styles.tripLine} aria-hidden="true">
+                                            <span className={styles.dateBadge}><ServiceIcon name="driver"/></span>
+                                        </span>
+                                        <div className={styles.tripPlace}>
+                                            <small>To</small>
+                                            <PlaceLines address={submitted.to.address}/>
+                                        </div>
+                                    </div>
+                                    <dl className={styles.tripFacts}>
+                                        <div>
+                                            <dt>Date</dt>
+                                            <dd>{formatDay(submitted.date)}{submitted.endDate ? ` to ${formatDay(submitted.endDate)}` : ""}</dd>
+                                        </div>
+                                        <div><dt>Pickup time</dt><dd>{to12Hour(submitted.time)} IST</dd></div>
+                                        <div>
+                                            <dt>Vehicle</dt>
+                                            <dd>{submitted.vehicleSource === "customer" ? "My Own Car" : "Lemmido Vehicle"}{submitted.roundTrip ? ", round trip" : ""}</dd>
+                                        </div>
+                                        {submitted.serviceHours !== undefined && <div><dt>Service time</dt><dd>{formatHours(submitted.serviceHours)}</dd></div>}
+                                        {submitted.waitingHours ? <div><dt>Waiting time</dt><dd>{formatHours(submitted.waitingHours)}</dd></div> : null}
+                                    </dl>
+                                </section>
                                 <p className={styles.price} style={{ margin: 0 }}>
                                     {submitted.booking.approvalMode === "auto" && submitted.booking.quoteAmount !== null ? (
                                         <>
                                             <strong>To pay: {formatMoney(submitted.booking.quoteAmount, submitted.booking.currency)}</strong>
-                                            Please pay by{" "}
-                                            {new Date(submitted.booking.payBy!).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })}{" "}
-                                            (India time). A {who} is assigned once it&apos;s paid.
+                                            Your booking is saved, and a {who} assigned, once it&apos;s paid.
                                         </>
                                     ) : (
                                         <>
@@ -890,11 +1027,28 @@ export default function RideForm({ kind }: Props) {
                                         </>
                                     )}
                                 </p>
+                                {submitted.booking.approvalMode === "auto" && submitted.booking.quoteAmount !== null && (
+                                    <PayButton
+                                        bookingId={submitted.booking.bookingId}
+                                        label={`Pay ${formatMoney(submitted.booking.quoteAmount, submitted.booking.currency)}`}
+                                        className={styles.btnNext}
+                                        errorClassName={styles.error}
+                                        autoStart
+                                        onReadyChange={setCanLeavePayment}
+                                        // The booking's page shows it confirmed, with the helper
+                                        onSettled={() => router.push(`/dashboard/bookings/${encodeURIComponent(submitted.booking.bookingId)}`)}
+                                    >
+                                        <button type="button" className={styles.btnBack} onClick={() => goToStep(REVIEW_STEP)}>
+                                            Change details
+                                        </button>
+                                    </PayButton>
+                                )}
                             </div>
                         </div>
                     )}
 
-                    {error && <p role="alert" className={styles.error} style={{ marginTop: 20 }}>{error}</p>}
+                    {/* The review step shows it under its button, which can be far above this */}
+                    {error && step !== REVIEW_STEP && <p role="alert" className={styles.error} style={{ marginTop: 20 }}>{error}</p>}
 
                     <div className={styles.footer}>
                         {step === DONE_STEP ? (
@@ -995,16 +1149,21 @@ function customerKm(kind: Kind, trip: Trip) {
 type PriceDetailsProps = {
     kind: Kind;
     state: ReturnType<typeof useTrip>;
+    error: string | null;
+    country: Country;
     saving: boolean;
     overLimit: boolean;
     multiDay: boolean;
     requested: boolean;
 };
 
-function PriceDetails({ kind, state, saving, overLimit, multiDay, requested }: PriceDetailsProps) {
+function PriceDetails({ kind, state, error, country, saving, overLimit, multiDay, requested }: PriceDetailsProps) {
     const trip = state.status === "done" ? state.trip : null;
-    const quote = trip?.quote;
-    const money = (amount: number) => formatMoney(amount, trip?.currency ?? "INR");
+    // Without an exchange rate the price stays in INR, as the backend books it
+    const localCurrency = COUNTRIES.find((c) => c.code === country)!.currency;
+    const currency = trip?.quotes[localCurrency] ? localCurrency : "INR";
+    const quote = trip?.quotes[currency];
+    const money = (amount: number) => formatMoney(amount, currency);
     // A one-way driver doesn't wait, so there's no waiting charge to show
     const showOnSite = trip !== null && (!isDriverKind(kind) || trip.roundTrip);
     const admin = quote?.approvalMode === "admin";
@@ -1012,6 +1171,7 @@ function PriceDetails({ kind, state, saving, overLimit, multiDay, requested }: P
     return (
         <div className={styles.priceCard}>
             <h2>Price Details</h2>
+            <CountrySelect disabled={saving || requested}/>
             {state.status === "loading" && <p className={styles.reviewMuted}>Working out the price…</p>}
             {state.status === "error" && <p className={styles.error}>Couldn&apos;t work out the price: {state.message}</p>}
             {trip && quote && (
@@ -1085,9 +1245,14 @@ function PriceDetails({ kind, state, saving, overLimit, multiDay, requested }: P
             ) : (
                 <>
                     <button type="submit" className={styles.btnNext} disabled={saving || !quote} style={{ alignSelf: "flex-start" }}>
-                        {saving ? "Booking…" : admin ? "Request Quote" : "Continue to Payment"}
+                        {saving ? "Booking…" : admin ? "Request Quote" : "Proceed to Payment"}
                         <Image src="/booking/arrow-right-white.svg" alt="" width={20} height={20}/>
                     </button>
+                    {error && (
+                        <p role="alert" className={styles.error} style={{ margin: 0 }}>
+                            {error}
+                        </p>
+                    )}
                     {admin && <p className={styles.payNote}>No payment now. You&apos;ll get a quote by email and pay only if you accept it.</p>}
                 </>
             )}

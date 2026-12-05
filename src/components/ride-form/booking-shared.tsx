@@ -18,15 +18,16 @@ export type Details = { name: string; phoneCode: string; phone: string };
 
 export const EMPTY_DETAILS: Details = { name: "", phoneCode: "+91", phone: "" };
 
-// The signed-in customer's own details, for a booking for themselves. The phone is
+// The signed-in customer's own phone, for a booking for themselves. The name is left for
+// them to type: the account's name is often just their username. The phone is
 // E.164 from Cognito (+919876543210), split into one of our country codes and the rest.
-export function accountDetails(user: { name?: string | null; phoneNumber?: string | null } | undefined): Details {
+export function accountDetails(user: { phoneNumber?: string | null } | undefined): Details {
     if (!user) return EMPTY_DETAILS;
     const phoneNumber = user.phoneNumber ?? "";
     // Longest first, so +971 isn't read as +97 or +9
     const code = [...COUNTRY_CODES].sort((a, b) => b.length - a.length).find((c) => phoneNumber.startsWith(c));
     return {
-        name: user.name ?? "",
+        name: "",
         phoneCode: code ?? EMPTY_DETAILS.phoneCode,
         phone: code ? phoneNumber.slice(code.length) : "",
     };

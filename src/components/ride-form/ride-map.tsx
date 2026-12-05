@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { loadGoogleMaps } from "../../lib/google-maps";
 import { isInKerala, KERALA_BOUNDS, type PickedLocation } from "./kerala";
+import styles from "./booking-wizard.module.css";
 
 // Advanced markers need a map ID. DEMO_MAP_ID is Google's ID for testing;
 // swap in your own from the Cloud console for production styling.
@@ -170,7 +171,7 @@ export default function RideMap({ from, to, onMapPick, minHeight = 360 }: Props)
     const routeShown = from && to;
 
     if (error) {
-        return <p role="alert" style={{ color: "#b00020" }}>Map unavailable: {error}</p>;
+        return <p role="alert" className={styles.error}>Map unavailable: {error}</p>;
     }
 
     return (
@@ -182,10 +183,10 @@ export default function RideMap({ from, to, onMapPick, minHeight = 360 }: Props)
                 </span>
             )}
             {routeShown && routeError && (
-                <span role="alert" style={{ fontSize: 14, color: "#b00020" }}>{routeError}</span>
+                <span role="alert" className={styles.error}>{routeError}</span>
             )}
             {clickError && (
-                <span role="alert" style={{ fontSize: 14, color: "#b00020" }}>{clickError}</span>
+                <span role="alert" className={styles.error}>{clickError}</span>
             )}
         </div>
     );

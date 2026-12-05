@@ -25,6 +25,8 @@ type Props = {
     variant?: "select" | "chips";
     // Chips: colour of the picked time
     accentColor?: string;
+    // The time picked at first, HH:MM (e.g. a booking restored after signing in)
+    defaultValue?: string;
 };
 
 const field = { display: "flex", flexDirection: "column", gap: 4 } as const;
@@ -118,12 +120,13 @@ export default function BookingTimeSelect({
     slotTimes = SLOT_TIMES,
     variant = "select",
     accentColor = "#1a73e8",
+    defaultValue,
 }: Props) {
     const key = date && taskMinutes && !anyTime ? `date=${date}&taskMinutes=${taskMinutes}&leadMinutes=${leadMinutes}` : undefined;
     const [loaded, setLoaded] = useState<Loaded | null>(null);
     // The picked time. It stays picked when the list reloads (e.g. a later step changes
     // the trip) as long as it's still offered, so it isn't silently lost before submit.
-    const [picked, setPicked] = useState<string | null>(null);
+    const [picked, setPicked] = useState<string | null>(defaultValue ?? null);
 
     useEffect(() => {
         if (!key) return;
