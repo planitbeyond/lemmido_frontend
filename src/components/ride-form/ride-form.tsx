@@ -44,8 +44,24 @@ type SavedBooking = {
 
 type Field = "from" | "to";
 
-// A hospital visit is a companion booking whose destination is always a hospital
-type Kind = "driver" | "companion" | "hospital_visit";
+// A hospital visit is a companion booking whose destination is always a hospital.
+// An airport transfer is a driver booking with one end at an airport.
+type Kind = "driver" | "companion" | "hospital_visit" | "airport_transfer";
+
+// The kinds booked as the backend's driver service
+function isDriverKind(kind: Kind) {
+    return kind === "driver" || kind === "airport_transfer";
+}
+
+// Kerala's airports, the fixed end of an airport transfer
+type AirportDirection = "to" | "from";
+const AIRPORTS: (PickedLocation & { code: string })[] = [
+    { code: "COK", address: "Cochin International Airport (COK), Nedumbassery", lat: 10.152, lng: 76.4019 },
+    { code: "TRV", address: "Trivandrum International Airport (TRV), Thiruvananthapuram", lat: 8.4821, lng: 76.9201 },
+    { code: "CCJ", address: "Calicut International Airport (CCJ), Karipur", lat: 11.1368, lng: 75.9553 },
+    { code: "CNN", address: "Kannur International Airport (CNN), Mattanur", lat: 11.9186, lng: 75.5472 },
+];
+const airportByCode = (code: string | undefined) => AIRPORTS.find((a) => a.code === code) ?? AIRPORTS[0];
 
 type Props = {
     kind: Kind;
@@ -63,14 +79,15 @@ const HOURS_FIELD: Record<Kind, { label: string; min: number; hint: string }> = 
     companion: { label: "Service hours", min: 1, hint: "How long the companion stays with you, up to 9 hours." },
     hospital_visit: { label: "Service hours", min: 1, hint: "How long the companion stays with you, up to 9 hours." },
     driver: { label: "Waiting time at the destination", min: 0, hint: "How long the driver waits before the return trip." },
+    airport_transfer: { label: "Waiting time at the destination", min: 0, hint: "How long the driver waits before the return trip." },
 };
 
 // The backend's service for each kind of ride (services.service_id, from the seed)
 // A hospital visit is booked as a companion with the purpose fixed to "hospital"
 // The service's name, shown above every step's heading
-const SERVICE_NAME: Record<Kind, string> = { driver: "Driver", companion: "Companion", hospital_visit: "Hospital visit" };
+const SERVICE_NAME: Record<Kind, string> = { driver: "Driver", companion: "Companion", hospital_visit: "Hospital visit", airport_transfer: "Airport transfer" };
 
-const SERVICE_ID: Record<Kind, string> = { driver: "ser_01", companion: "ser_03", hospital_visit: "ser_03" };
+const SERVICE_ID: Record<Kind, string> = { driver: "ser_01", companion: "ser_03", hospital_visit: "ser_03", airport_transfer: "ser_01" };
 
 // R1: a task lasts at most 9 h. Longer jobs need an admin's approval: the customer
 // still picks a day and time, and the admin assigns a helper.
@@ -167,7 +184,10 @@ function describe(data: FormData) {
     const text = (name: string) => String(data.get(name) ?? "").trim();
     const whoFor = WHO_FOR.find((w) => w.value === data.get("whoFor"))?.label ?? "";
     const extras = EXTRAS.filter((e) => data.get(e.value)).map((e) => e.label);
+    const airport = text("airport") && airportByCode(text("airport"));
     return [
+        airport && `Airport transfer: ${text("airportDirection") === "from" ? "from" : "to"} ${airport.address}`,
+        text("flightNumber") && `Flight: ${text("flightNumber")}`,
         `Booking for: ${whoFor}`,
         `Name: ${text("name")} (${text("gender")})`,
         `Phone: ${text("phoneCode")} ${text("phone")}`,
@@ -218,10 +238,20 @@ export default function RideForm({ kind }: Props) {
             setDetails(EMPTY_DETAILS);
         }
     }
-    const [from, setFrom] = useState<PickedLocation | null>(null);
-    const [to, setTo] = useState<PickedLocation | null>(null);
-    // The field a map click fills
-    const [activeField, setActiveField] = useState<Field>("from");
+    const [fromPicked, setFrom] = useState<PickedLocation | null>(null);
+    const [toPicked, setTo] = useState<PickedLocation | null>(null);
+    // Airport transfer: which way, and the airport, which is that end of the trip
+    const isAirport = kind === "airport_transfer";
+    const [airportDirection, setAirportDirection] = useState<AirportDirection>("to");
+    const [airportCode, setAirportCode] = useState(AIRPORTS[0].code);
+    const airport = airportByCode(airportCode);
+    // The airport's end of the trip; the customer picks the other one
+    const airportField: Field | null = isAirport ? airportDirection : null;
+    const from = airportField === "from" ? airport : fromPicked;
+    const to = airportField === "to" ? airport : toPicked;
+    // The field a map click fills: for an airport transfer, always the customer's end
+    const [activeFieldPicked, setActiveField] = useState<Field>("from");
+    const activeField: Field = airportField ? (airportField === "to" ? "from" : "to") : activeFieldPicked;
     const [landmarks, setLandmarks] = useState<Record<Field, boolean>>({ from: false, to: false });
     const [error, setError] = useState<string | null>(null);
     const [submitted, setSubmitted] = useState<Ride | null>(null);
@@ -232,14 +262,14 @@ export default function RideForm({ kind }: Props) {
     const [review, setReview] = useState<Record<string, string>>({});
     const [date, setDate] = useState<string | undefined>();
     // Service hours for a companion, waiting time for a driver
-    const [hoursInput, setHoursInput] = useState(kind === "driver" ? "0" : "");
+    const [hoursInput, setHoursInput] = useState(isDriverKind(kind) ? "0" : "");
     const [vehicleSource, setVehicleSource] = useState<VehicleSource>("ours");
     // Driver in our vehicle: bring the customer back to the pickup. A driver in the
     // customer's vehicle always does, to take the car home.
     const [roundTripPicked, setRoundTripPicked] = useState(false);
-    const roundTrip = kind === "driver" && (vehicleSource === "customer" || roundTripPicked);
+    const roundTrip = isDriverKind(kind) && (vehicleSource === "customer" || roundTripPicked);
     // A one-way driver drops the customer off and leaves, so there's no waiting time
-    const hasOnSiteTime = kind !== "driver" || roundTrip;
+    const hasOnSiteTime = !isDriverKind(kind) || roundTrip;
     // Driver: a job over several days, the same driver throughout (an admin prices it)
     const [days, setDays] = useState(1);
     const isMultiDay = kind === "driver" && days > 1;
@@ -282,7 +312,7 @@ export default function RideForm({ kind }: Props) {
     else if (tripState.status === "error") taskHint = "Couldn't work out the route. Please try again.";
     else taskHint = "Working out the route…";
 
-    const who = kind === "driver" ? "driver" : "companion";
+    const who = isDriverKind(kind) ? "driver" : "companion";
     const traveller = whoFor === "self" ? "you'll" : whoFor === "parents" ? "your parent will" : "they'll";
 
     function handleMapPick(location: PickedLocation) {
@@ -404,8 +434,8 @@ export default function RideForm({ kind }: Props) {
                 to,
                 date,
                 time,
-                serviceHours: kind !== "driver" ? hours : undefined,
-                waitingHours: kind === "driver" && roundTrip ? hours : undefined,
+                serviceHours: !isDriverKind(kind) ? hours : undefined,
+                waitingHours: isDriverKind(kind) && roundTrip ? hours : undefined,
                 vehicleSource,
                 roundTrip,
                 days,
@@ -439,7 +469,7 @@ export default function RideForm({ kind }: Props) {
                 <form ref={formRef} onSubmit={handleSubmit} noValidate className={styles.body} data-step={step === REVIEW_STEP ? "review" : undefined}>
                     {/* Every step stays mounted (only hidden), so going back keeps what was entered */}
                     <fieldset ref={(el) => { stepRefs.current[0] = el; }} hidden={step !== 0} style={{ border: "none", margin: 0, padding: 0 }}>
-                        <StepHeading service={SERVICE_NAME[kind]} icon={kind} total={STEPS.length} step={0} title="Who are you booking for?" lead={`Tell us who needs the ${kind === "driver" ? "transportation" : kind === "hospital_visit" ? "hospital visit" : "companion"} service.`}/>
+                        <StepHeading service={SERVICE_NAME[kind]} icon={kind} total={STEPS.length} step={0} title="Who are you booking for?" lead={`Tell us who needs the ${kind === "airport_transfer" ? "airport transfer" : kind === "driver" ? "transportation" : kind === "hospital_visit" ? "hospital visit" : "companion"} service.`}/>
                         <div className={`${styles.columns} ${styles.columnsWide}`}>
                             <div className={styles.stack}>
                                 <div className={styles.whoRow} role="radiogroup" aria-label="Who is it for?">
@@ -524,7 +554,7 @@ export default function RideForm({ kind }: Props) {
                             </div>
                             {/* At the card's right edge, beside the details and above the buttons */}
                             <div className={styles.illustration} aria-hidden="true">
-                                {kind === "driver" ? (
+                                {isDriverKind(kind) ? (
                                     // The driver in the purple car, on its own blobs
                                     <Image src="/booking/driver-doodle.png" alt="" width={498} height={545} loading="eager" className={styles.doodle}/>
                                 ) : (
@@ -542,7 +572,38 @@ export default function RideForm({ kind }: Props) {
                         <StepHeading service={SERVICE_NAME[kind]} icon={kind} total={STEPS.length} step={1} title="Where do you need the ride?" lead="Enter your pickup and drop location to continue."/>
                         <div className={styles.columns}>
                             <div className={styles.stack}>
-                                {(["from", "to"] as const).map((field) => (
+                                {isAirport && (
+                                    <div className={styles.whoRow} role="radiogroup" aria-label="Airport transfer direction">
+                                        {([["to", "To the airport"], ["from", "From the airport"]] as const).map(([value, label]) => (
+                                            <label key={value} className={styles.whoCard}>
+                                                <input
+                                                    type="radio"
+                                                    name="airportDirection"
+                                                    value={value}
+                                                    checked={airportDirection === value}
+                                                    onChange={() => setAirportDirection(value)}
+                                                    className={styles.srOnly}
+                                                />
+                                                <ServiceIcon name="airport_transfer" className={styles.whoIcon}/>
+                                                {label}
+                                            </label>
+                                        ))}
+                                    </div>
+                                )}
+                                {(["from", "to"] as const).map((field) => field === airportField ? (
+                                    <div key={field} className={styles.stack}>
+                                        <label className={styles.field}>
+                                            <span>{field === "from" ? "Pickup Airport" : "Drop Airport"}<span className={styles.req}>*</span></span>
+                                            <select name="airport" value={airportCode} onChange={(event) => setAirportCode(event.target.value)} className={styles.select}>
+                                                {AIRPORTS.map((a) => <option key={a.code} value={a.code}>{a.address}</option>)}
+                                            </select>
+                                        </label>
+                                        <label className={styles.field}>
+                                            <span>Flight number (optional)</span>
+                                            <input name="flightNumber" autoCapitalize="characters" autoComplete="off" placeholder="e.g. EK 530" className={styles.input}/>
+                                        </label>
+                                    </div>
+                                ) : (
                                     <div key={field}>
                                         <PlaceSearch
                                             label={field === "from" ? "Pickup Location" : "Drop Location"}
@@ -585,7 +646,7 @@ export default function RideForm({ kind }: Props) {
                                         </select>
                                     </label>
                                 )}
-                                {kind === "driver" && (
+                                {isDriverKind(kind) && (
                                     <label className={styles.check}>
                                         <input
                                             type="checkbox"
@@ -638,7 +699,7 @@ export default function RideForm({ kind }: Props) {
                                     <label className={styles.field} style={{ flex: "none" }}>
                                         <span>{hoursField.label}<span className={styles.req}>*</span></span>
                                         <select
-                                            name={kind === "driver" ? "waitingHours" : "serviceHours"}
+                                            name={isDriverKind(kind) ? "waitingHours" : "serviceHours"}
                                             required
                                             value={hoursInput}
                                             onChange={(event) => setHoursInput(event.target.value)}
@@ -743,6 +804,11 @@ export default function RideForm({ kind }: Props) {
                                             <li className={styles.routeFrom}><PlaceLines address={from?.address} landmark={review.fromLandmark}/></li>
                                             <li className={styles.routeTo}><PlaceLines address={to?.address} landmark={review.toLandmark}/></li>
                                         </ol>
+                                        {isAirport && (
+                                            <span className={`${styles.reviewMuted} ${styles.afterPin}`}>
+                                                {airportDirection === "to" ? "To" : "From"} the airport{review.flightNumber ? `, flight ${review.flightNumber}` : ""}
+                                            </span>
+                                        )}
                                         {kind === "hospital_visit" && <span className={`${styles.reviewMuted} ${styles.afterPin}`}>Where to: Hospital</span>}
                                         {kind === "companion" && review.companionPurpose && (
                                             <span className={`${styles.reviewMuted} ${styles.afterPin}`}>
@@ -903,7 +969,7 @@ function formatDuration(minutes: number) {
 // Whether the customer travels both ways: a driver round trip, or a companion, who
 // brings the customer home. Only a one-way driver drops them off and leaves.
 function isCustomerRoundTrip(kind: Kind, trip: Trip) {
-    return kind !== "driver" || trip.roundTrip;
+    return !isDriverKind(kind) || trip.roundTrip;
 }
 
 // The customer's drives, leaving out the legs to and from our base (they still count
@@ -940,7 +1006,7 @@ function PriceDetails({ kind, state, saving, overLimit, multiDay, requested }: P
     const quote = trip?.quote;
     const money = (amount: number) => formatMoney(amount, trip?.currency ?? "INR");
     // A one-way driver doesn't wait, so there's no waiting charge to show
-    const showOnSite = trip !== null && (kind !== "driver" || trip.roundTrip);
+    const showOnSite = trip !== null && (!isDriverKind(kind) || trip.roundTrip);
     const admin = quote?.approvalMode === "admin";
 
     return (
@@ -958,7 +1024,7 @@ function PriceDetails({ kind, state, saving, overLimit, multiDay, requested }: P
                         </div>
                         {showOnSite && (
                             <div>
-                                <dt>{kind === "driver" ? "Waiting time" : "Service hours"}</dt>
+                                <dt>{isDriverKind(kind) ? "Waiting time" : "Service hours"}</dt>
                                 <dd>{formatDuration(trip.onSiteMinutes)}</dd>
                             </div>
                         )}
@@ -972,7 +1038,7 @@ function PriceDetails({ kind, state, saving, overLimit, multiDay, requested }: P
                                 {showOnSite && (
                                     <div>
                                         <dt>
-                                            {kind === "driver" ? "Waiting Charge" : "Service Charge"}
+                                            {isDriverKind(kind) ? "Waiting Charge" : "Service Charge"}
                                             <small>{quote.billedOnSiteHrs} h at {money(quote.overrunRate)}</small>
                                         </dt>
                                         <dd>{money(quote.onSiteAmount)}</dd>

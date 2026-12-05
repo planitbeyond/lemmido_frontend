@@ -330,6 +330,17 @@
     background: var(--grey);
 }
 
+/* The airport transfer's plane, drawn like the mask icons beside it */
+.whoIcon {
+    width: 26px;
+    height: 26px;
+    color: var(--grey);
+}
+
+.whoCard:has(input:checked) .whoIcon {
+    color: var(--red);
+}
+
 .whoCard:has(input:checked) .maskIcon {
     background: var(--red);
 }

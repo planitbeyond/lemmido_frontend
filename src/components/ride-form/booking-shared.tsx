@@ -34,7 +34,7 @@ export function accountDetails(user: { name?: string | null; phoneNumber?: strin
 
 // Small outline icons for the service named above each step's heading, drawn in the
 // text colour (currentColor) on a 16px grid
-export type ServiceIconName = "driver" | "companion" | "hospital_visit" | "property";
+export type ServiceIconName = "driver" | "companion" | "hospital_visit" | "airport_transfer" | "property";
 
 const SERVICE_ICON_PATHS: Record<ServiceIconName, React.ReactNode> = {
     // A car from the front
@@ -61,6 +61,13 @@ const SERVICE_ICON_PATHS: Record<ServiceIconName, React.ReactNode> = {
         <>
             <rect x="2" y="2" width="12" height="12" rx="3"/>
             <path d="M8 5v6M5 8h6"/>
+        </>
+    ),
+    // A plane, nose up and to the right
+    airport_transfer: (
+        <>
+            <path d="M14 2 9.5 6.5"/>
+            <path d="M9.5 6.5 3 5 2 6l5 3-2.5 2.5H3L2 12.5l2.5 1 1 2.5 1-1v-1.5L9 11l3 5 1-1-1.5-6.5L14 2"/>
         </>
     ),
     // A house
