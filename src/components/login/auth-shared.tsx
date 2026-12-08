@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { authClient } from "../../lib/auth-client";
+import type { Portal } from "../../lib/roles";
 import styles from "./auth.module.css";
 
 // The page behind the log in and sign up cards: the logo's ring and arrow, in the
@@ -45,12 +46,13 @@ export function safeCallback(value: string | null) {
 
 // Logs in through /api/login. Null on success (the session cookie is set and
 // picked up), else the message to show.
-export async function logIn(username: string, password: string): Promise<string | null> {
+// With `portal`, only that staff portal's role may log in.
+export async function logIn(username: string, password: string, portal?: Portal): Promise<string | null> {
     try {
         const res = await fetch("/api/login", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ username, password }),
+            body: JSON.stringify({ username, password, portal }),
         });
         if (!res.ok) {
             const body = await res.json().catch(() => ({}));

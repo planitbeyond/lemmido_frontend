@@ -1,4 +1,5 @@
 import Dashboard from "../../components/dashboard/dashboard";
+import KeepStaffOut from "../../components/staff/keep-staff-out";
 
 export const metadata = { title: "My dashboard · Lemmido" };
 
@@ -6,6 +7,7 @@ export const metadata = { title: "My dashboard · Lemmido" };
 export default function DashboardPage() {
     return (
         <main>
+            <KeepStaffOut/>
             <Dashboard/>
         </main>
     );
