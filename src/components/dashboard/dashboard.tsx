@@ -55,6 +55,7 @@ const BOOK_LINKS = [
     { href: "/driver", label: "Driver" },
     { href: "/companion", label: "Companion" },
     { href: "/hospital_visit", label: "Hospital visit" },
+    { href: "/airport_transfer", label: "Airport transfer" },
     { href: "/guided_tours", label: "Guided tours" },
     { href: "/property_management", label: "Property care" },
 ];
@@ -99,8 +100,14 @@ function isHospital(b: Booking) {
     return b.serviceType === "companion" && b.companionPurpose === "hospital";
 }
 
+// A driver booking made from the airport transfer form, which notes it in the description
+function isAirportTransfer(b: Booking) {
+    return b.serviceType === "driver" && /^Airport transfer:/m.test(b.description ?? "");
+}
+
 function serviceTitle(b: Booking) {
     if (isHospital(b)) return "Hospital Visit";
+    if (isAirportTransfer(b)) return "Airport Transfer";
     switch (b.serviceType) {
         case "driver":
             return "Driver Service";
@@ -119,6 +126,7 @@ function serviceTitle(b: Booking) {
 
 function serviceImage(b: Booking) {
     if (isHospital(b)) return "/landing/service-hospital.jpg";
+    if (isAirportTransfer(b)) return "/landing/service-airport.jpg";
     switch (b.serviceType) {
         case "driver":
             return "/landing/service-driver.jpg";
@@ -138,6 +146,7 @@ function serviceImage(b: Booking) {
 // Where to book the same service again
 function rebookHref(b: Booking) {
     if (isHospital(b)) return "/hospital_visit";
+    if (isAirportTransfer(b)) return "/airport_transfer";
     switch (b.serviceType) {
         case "driver":
             return "/driver";

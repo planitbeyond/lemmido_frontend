@@ -589,7 +589,7 @@
 
 /* Services */
 
-/* Cards wrap and centre, so an odd last card sits in the middle of its row */
+/* Phones and tablets: cards wrap and centre, so an odd last card sits in the middle of its row */
 .serviceGrid {
     --cols: 2;
     --gap: 12px;
@@ -660,6 +660,16 @@
     font-size: 11px;
     line-height: 1.6;
     color: var(--body);
+}
+
+/* Slider arrows: desktop only, where the cards are in one row */
+.serviceArrows {
+    display: none;
+}
+
+.serviceArrows button:disabled {
+    opacity: 0.4;
+    cursor: default;
 }
 
 /* "Book a Driver →": full width at the foot of the card */
@@ -1230,10 +1240,36 @@
         font-size: 14px;
     }
 
+    /* One row at the five-across size, sliding sideways for the rest. The padding leaves
+       room for a card's lift and shadow, which the scroll box would otherwise clip; the
+       negative margin keeps the cards lined up with the container. */
     .serviceGrid {
         --cols: 5;
         --gap: 20px;
-        margin-top: 36px;
+        flex-wrap: nowrap;
+        justify-content: flex-start;
+        margin: 22px -12px 0;
+        padding: 14px 12px 24px;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        scroll-padding-inline: 12px;
+        scrollbar-width: none;
+    }
+
+    .serviceGrid::-webkit-scrollbar {
+        display: none;
+    }
+
+    .serviceGrid > .serviceCard {
+        flex: none;
+        scroll-snap-align: start;
+    }
+
+    .serviceArrows {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        margin-top: 4px;
     }
 
     .serviceCard {
