@@ -47,7 +47,7 @@ export default function AccountMenu() {
     const name = user?.name || user?.email || "My account";
     // Staff go to their own portal, never the customer dashboard
     const home = homeFor(user?.role);
-    const homeLabel = user?.role === "admin" ? "Admin portal" : user?.role === "employee" ? "My jobs" : "My dashboard";
+    const homeLabel = user?.role === "admin" ? "Admin portal" : user?.role === "employee" ? "Helper dashboard" : "My dashboard";
 
     return (
         <div ref={rootRef} className={styles.account}>

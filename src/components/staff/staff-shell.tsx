@@ -8,8 +8,8 @@ import type { Portal } from "../../lib/roles";
 import styles from "./staff.module.css";
 
 const NAV: Record<Portal, { href: string; label: string }[]> = {
-    admin: [{ href: "/admin", label: "Bookings" }],
-    helper: [{ href: "/helper", label: "My jobs" }],
+    admin: [{ href: "/admin", label: "Bookings" }, { href: "/admin/helpers", label: "Helpers" }],
+    helper: [{ href: "/helper", label: "Dashboard" }, { href: "/helper/jobs", label: "My jobs" }],
 };
 
 const PORTAL_NAME: Record<Portal, string> = { admin: "Admin", helper: "Helper" };
@@ -35,7 +35,7 @@ export default function StaffShell({ portal, userName, children }: { portal: Por
                             key={item.href}
                             href={item.href}
                             className={styles.navItem}
-                            aria-current={pathname === item.href ? "page" : undefined}
+                            aria-current={isCurrent(pathname, item.href, portal) ? "page" : undefined}
                         >
                             {item.label}
                         </Link>
@@ -49,6 +49,12 @@ export default function StaffShell({ portal, userName, children }: { portal: Por
             <main className={styles.main}>{children}</main>
         </div>
     );
+}
+
+// The portal's home only matches itself; other sections also match the pages under them
+function isCurrent(pathname: string, href: string, portal: Portal) {
+    if (href === `/${portal}`) return pathname === href;
+    return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 export function StaffLoading() {
