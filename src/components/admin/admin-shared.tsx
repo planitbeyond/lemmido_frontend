@@ -308,7 +308,8 @@ export function AdminShell({
     return (
         <div className={base.app} id="top">
             <nav className={base.sidebar} aria-label="Admin">
-                <Link href="/" className={base.logo} aria-label="Lemmido home">
+                {/* Admins are sent away from the customer pages, so the logo stays in admin */}
+                <Link href="/admin" className={base.logo} aria-label="Admin dashboard">
                     <Image src="/landing/logo-mark.svg" alt="" width={36} height={33}/>
                 </Link>
                 <ul className={base.navList}>
