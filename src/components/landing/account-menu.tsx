@@ -89,6 +89,12 @@ export default function AccountMenu() {
                             <Link href={home} role="menuitem" className={styles.menuItem} onClick={() => setOpen(false)}>
                                 {homeLabel}
                             </Link>
+                            {/* Only tidies the menu: /admin and its API check the role themselves */}
+                            {session.user.role === "admin" && (
+                                <Link href="/admin" role="menuitem" className={styles.menuItem} onClick={() => setOpen(false)}>
+                                    Admin dashboard
+                                </Link>
+                            )}
                             <button
                                 type="button"
                                 role="menuitem"

@@ -15,7 +15,8 @@ export const auth = betterAuth({
     additionalFields: {
       // E.164; not collected at sign-in, users can't set it themselves
       phoneNumber: { type: "string", required: false, input: false, fieldName: "phone_number" },
-      // customer | admin | employee (helper). Set in the database only, never at sign-in.
+      // customer | admin | employee (helper). Set in the database only, never at sign-in:
+      // input: false stops users making themselves an admin. The backend checks the role itself on admin routes.
       role: { type: "string", required: false, input: false, defaultValue: "customer", fieldName: "role" },
       // Set when a staff account is turned off; they can't use the staff portals
       deactivatedAt: { type: "date", required: false, input: false, fieldName: "deactivated_at" },
