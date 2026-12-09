@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AuthCard, Field, logIn, openHostedPage, safeCallback } from "./auth-shared";
+import { AuthCard, Field, openHostedPage, safeCallback, setNewPassword, startLogIn, type NewPasswordChallenge } from "./auth-shared";
 import type { Portal } from "../../lib/roles";
 import styles from "./auth.module.css";
 
@@ -12,9 +12,16 @@ const PORTAL_TEXT: Record<Portal, { title: string; lead: string }> = {
     helper: { title: "Helper Log In", lead: "Sign in to see your jobs" },
 };
 
+const NEW_PASSWORD_TEXT = {
+    title: "Set Your Password",
+    lead: "You signed in with a temporary password. Choose your own to finish logging in.",
+};
+
 // Username (or email) and password, checked by Cognito. An email works when the
 // user pool allows it as a sign-in alias.
 // With `portal` it's a staff login: only that role gets in, and there's no sign up.
+// Someone signing in with the temporary password from an invite (a helper an admin
+// added) is asked for their own password before going in.
 export default function LoginForm({ portal }: { portal?: Portal } = {}) {
     const router = useRouter();
     const params = useSearchParams();
@@ -26,20 +33,63 @@ export default function LoginForm({ portal }: { portal?: Portal } = {}) {
     const created = params.get("created") === "1";
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const [challenge, setChallenge] = useState<NewPasswordChallenge | null>(null);
+
+    async function finish(outcome: Awaited<ReturnType<typeof startLogIn>>) {
+        if ("error" in outcome) {
+            setError(outcome.error);
+            setBusy(false);
+            return;
+        }
+        if ("challenge" in outcome) {
+            setChallenge(outcome.challenge);
+            setBusy(false);
+            return;
+        }
+        router.replace(callbackURL);
+        router.refresh();
+    }
 
     async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         setError(null);
         setBusy(true);
-        const problem = await logIn(String(data.get("username") ?? "").trim(), String(data.get("password") ?? ""), portal);
-        if (problem) {
-            setError(problem);
-            setBusy(false);
+        await finish(await startLogIn(String(data.get("username") ?? "").trim(), String(data.get("password") ?? ""), portal));
+    }
+
+    async function handleNewPassword(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (!challenge) return;
+        const data = new FormData(event.currentTarget);
+        const password = String(data.get("newPassword") ?? "");
+        if (password !== String(data.get("confirmPassword") ?? "")) {
+            setError("The two passwords don't match.");
             return;
         }
-        router.replace(callbackURL);
-        router.refresh();
+        setError(null);
+        setBusy(true);
+        const outcome = await setNewPassword(challenge, password, portal);
+        // The challenge only lasts a few minutes; after that they start again
+        if ("error" in outcome && /too long/i.test(outcome.error)) setChallenge(null);
+        await finish(outcome);
+    }
+
+    if (challenge) {
+        return (
+            <AuthCard {...NEW_PASSWORD_TEXT}>
+                <form className={styles.form} onSubmit={handleNewPassword}>
+                    {/* Lets password managers save the new password under the right username */}
+                    <input type="hidden" name="username" autoComplete="username" value={challenge.username}/>
+                    <Field label="New password" name="newPassword" type="password" autoComplete="new-password" placeholder="Choose a password" autoFocus/>
+                    <Field label="Confirm new password" name="confirmPassword" type="password" autoComplete="new-password" placeholder="Type it again"/>
+                    {error && <p role="alert" className={styles.error}>{error}</p>}
+                    <button type="submit" className={styles.submit} disabled={busy}>
+                        {busy ? "Saving…" : "Set Password and Log In"}
+                    </button>
+                </form>
+            </AuthCard>
+        );
     }
 
     return (

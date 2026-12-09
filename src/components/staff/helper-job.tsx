@@ -37,7 +37,7 @@ export default function HelperJob({ bookingId }: { bookingId: string }) {
     if (!job) {
         return (
             <>
-                <Link href="/helper" className={styles.backLink}>← My jobs</Link>
+                <Link href="/helper/jobs" className={styles.backLink}>← My jobs</Link>
                 {error ? <p role="alert" className={styles.error}>{error}</p> : <p className={styles.muted}>Loading job…</p>}
             </>
         );
@@ -48,7 +48,7 @@ export default function HelperJob({ bookingId }: { bookingId: string }) {
 
     return (
         <>
-            <Link href="/helper" className={styles.backLink}>← My jobs</Link>
+            <Link href="/helper/jobs" className={styles.backLink}>← My jobs</Link>
             <div className={styles.pageHead}>
                 <h1>{serviceLabel(job.serviceType)} · {job.bookingId}</h1>
                 <span className={jobBadgeClass(job.jobStatus)}>{statusLabel(job.jobStatus)}</span>

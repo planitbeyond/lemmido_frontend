@@ -1,7 +1,7 @@
-import HelperJobs from "../../../components/staff/helper-jobs";
+import HelperDashboard from "../../../components/staff/helper-dashboard";
 
-export const metadata = { title: "My jobs · Lemmido" };
+export const metadata = { title: "Dashboard · Lemmido" };
 
 export default function HelperPage() {
-    return <HelperJobs/>;
+    return <HelperDashboard/>;
 }

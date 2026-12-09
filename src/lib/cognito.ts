@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { auth } from "./auth";
+import { PORTAL_ROLE, type Portal } from "./roles";
 
 // Cognito's user pool API, called directly from our server routes (/api/login,
 // /api/signup…). These calls need no AWS credentials, only the app client, whose
@@ -41,9 +42,12 @@ export async function cognitoCall<T>(action: string, body: Record<string, unknow
     return res.ok ? { result: data as T, error: undefined } : { result: undefined, error: data as CognitoError };
 }
 
-type AuthResult = {
+export type AuthResult = {
     AuthenticationResult?: { IdToken: string; AccessToken: string; RefreshToken?: string };
     ChallengeName?: string;
+    // Short-lived, for answering the challenge with RespondToAuthChallenge
+    Session?: string;
+    ChallengeParameters?: Record<string, string>;
 };
 
 // Username + password sign-in. Uses the choice-based flow (USER_AUTH, as the hosted
@@ -100,3 +104,38 @@ export function errorResponse(where: string, error: CognitoError, known: Record<
 }
 
 export const TOO_MANY = { status: 429, message: "Too many attempts. Please wait a moment and try again." };
+
+// Sets a new password for someone Cognito sent a temporary one (helpers an admin
+// added). `username` must be their real username, from the challenge's USER_ID_FOR_SRP.
+export async function setNewPassword(username: string, session: string, newPassword: string) {
+    const { SecretHash, ...client } = clientFields(username);
+    return cognitoCall<AuthResult>("RespondToAuthChallenge", {
+        ChallengeName: "NEW_PASSWORD_REQUIRED",
+        ...client,
+        Session: session,
+        ChallengeResponses: {
+            USERNAME: username,
+            NEW_PASSWORD: newPassword,
+            ...(SecretHash ? { SECRET_HASH: SecretHash } : {}),
+        },
+    });
+}
+
+const NO_ACCESS: Record<Portal, string> = {
+    admin: "This account doesn't have admin access.",
+    helper: "This account isn't a helper account.",
+};
+
+// For the staff logins: passes the signed-in response through when the user may use
+// `portal`, else ends the session it just started and answers 403 without the cookie
+export async function portalOnly(res: Response, portal: Portal) {
+    const data = (await res.clone().json().catch(() => null)) as
+        | { token?: string; user?: { role?: string | null; deactivatedAt?: string | null } }
+        | null;
+    if (data?.user?.role === PORTAL_ROLE[portal] && !data.user.deactivatedAt) return res;
+    if (data?.token) {
+        const ctx = await auth.$context;
+        await ctx.internalAdapter.deleteSession(data.token).catch((error) => console.error("[login] Couldn't end the session:", error));
+    }
+    return Response.json({ error: NO_ACCESS[portal] }, { status: 403 });
+}
