@@ -12,10 +12,9 @@ const NAV: Record<Portal, { href: string; label: string }[]> = {
     helper: [{ href: "/helper", label: "Dashboard" }, { href: "/helper/jobs", label: "My jobs" }],
 };
 
-// Helpers can also be customers, once they sign up with their helper login: then a way
-// out to the customer site, else a link to sign up
+// Helpers who also signed up as customers get a way out to the customer site. The
+// portal never offers signing up: a helper does that on the customer site themselves.
 const CUSTOMER_LINKS = [{ href: "/", label: "Book a service" }, { href: "/dashboard", label: "My bookings" }];
-const ADD_CUSTOMER_ACCOUNT = [{ href: "/signup?callbackURL=/dashboard", label: "Create customer account" }];
 
 const PORTAL_NAME: Record<Portal, string> = { admin: "Admin", helper: "Helper" };
 
@@ -32,7 +31,7 @@ export default function StaffShell({
     customerAccount: boolean;
     children: React.ReactNode;
 }) {
-    const customerLinks = portal !== "helper" ? [] : customerAccount ? CUSTOMER_LINKS : ADD_CUSTOMER_ACCOUNT;
+    const customerLinks = portal === "helper" && customerAccount ? CUSTOMER_LINKS : [];
     const router = useRouter();
     const pathname = usePathname();
     const signOut = () =>

@@ -39,6 +39,8 @@ type Booking = {
     payBy: string | null;
     paymentStatus: string;
     jobStatus: string;
+    // The helper's current step in words, e.g. "Driver has arrived" (null before the first)
+    stageLabel: string | null;
     helperAssigned: boolean;
     description: string | null;
     helperName: string | null;
@@ -81,7 +83,8 @@ function statusOf(b: Booking): { label: string; tone: Tone } {
             return { label: "Quote accepted", tone: "amber" };
         case "confirmed":
             if (b.jobStatus === "completed") return { label: "Completed", tone: "grey" };
-            if (b.jobStatus === "in_progress" || b.jobStatus === "running_over") return { label: "In progress", tone: "green" };
+            if (b.jobStatus === "running_over") return { label: "Running over time", tone: "green" };
+            if (b.jobStatus === "in_progress") return { label: b.stageLabel ?? "In progress", tone: "green" };
             return { label: "Confirmed", tone: "green" };
         case "denied":
             return { label: "Not accepted", tone: "grey" };

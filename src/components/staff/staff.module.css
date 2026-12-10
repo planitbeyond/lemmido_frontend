@@ -423,3 +423,46 @@
     opacity: 0.6;
     cursor: default;
 }
+
+/* A job's steps on the helper's job page: done ones ticked, the next one highlighted */
+.steps {
+    display: grid;
+    gap: 6px;
+    margin: 12px 0 16px;
+    padding: 0;
+    list-style: none;
+}
+
+.steps li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.steps li time {
+    font-size: 13px;
+}
+
+.steps li.stepDone {
+    border-color: #cfe6d8;
+    background: #f3faf6;
+    color: var(--ink);
+}
+
+.steps li.stepDone > span:first-child::before {
+    content: "✓ ";
+    color: var(--ok);
+    font-weight: 700;
+}
+
+.steps li.stepNext {
+    border-color: var(--brand);
+    color: var(--ink);
+    font-weight: 600;
+}

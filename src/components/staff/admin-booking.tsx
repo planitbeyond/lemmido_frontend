@@ -18,6 +18,9 @@ type Detail = {
         endsAt: string;
         serviceHrs: string | null;
         jobStatus: string;
+        // The helper's current step in words, and every step with when it was marked
+        stageLabel: string | null;
+        stages: { key: string; label: string; at: string | null }[];
         approvalMode: string;
         approvalStatus: string;
         quoteAmount: number | null;
@@ -109,7 +112,21 @@ export default function AdminBooking({ bookingId }: { bookingId: string }) {
                         <dt>Approval</dt><dd>{statusLabel(booking.approvalMode)} · confirm by {formatWhen(booking.confirmBy)}</dd>
                         <dt>Quote</dt><dd>{booking.quoteAmount !== null ? formatMoney(booking.quoteAmount, booking.currency) : "Not quoted"}</dd>
                         <dt>Payment</dt><dd>{statusLabel(booking.paymentStatus)}{booking.payBy && ` · pay by ${formatWhen(booking.payBy)}`}</dd>
-                        <dt>Job</dt><dd>{statusLabel(booking.jobStatus)}</dd>
+                        <dt>Job</dt>
+                        <dd>
+                            {statusLabel(booking.jobStatus)}
+                            {booking.stageLabel && booking.jobStatus !== "completed" && ` · ${booking.stageLabel}`}
+                        </dd>
+                        {booking.stages.some((st) => st.at) && (
+                            <>
+                                <dt>Steps</dt>
+                                <dd>
+                                    {booking.stages.filter((st) => st.at).map((st) => (
+                                        <div key={st.key}>{st.label} · {formatWhen(st.at!)}</div>
+                                    ))}
+                                </dd>
+                            </>
+                        )}
                         {booking.overrunStatus !== "none" && (
                             <><dt>Extra bill</dt><dd>{statusLabel(booking.overrunStatus)}{booking.overrunAmount !== null && ` · ${formatMoney(booking.overrunAmount, booking.currency)}`}</dd></>
                         )}

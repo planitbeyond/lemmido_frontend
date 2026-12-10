@@ -23,9 +23,18 @@ export type Job = {
     serviceHrs: string | null;
     approvalStatus: string;
     jobStatus: string;
+    // The latest step marked (null before the first), its label, and the service's steps
+    jobStage: string | null;
+    stageLabel: string | null;
+    stages: JobStage[];
+    // When each step was marked (only on GET /helper/jobs/:id)
+    events?: { stage: string; at: string }[];
     customerName: string | null;
     customerPhone: string | null;
 };
+
+// One step of a job: `label` is what the customer sees, `action` the helper's button
+export type JobStage = { key: string; label: string; action: string };
 
 export function jobBadgeClass(jobStatus: string) {
     if (jobStatus === "completed") return `${styles.badge} ${styles.badgeOk}`;
@@ -85,7 +94,7 @@ function JobList({ title, jobs, empty }: { title: string; jobs: Job[]; empty?: s
                                     {serviceLabel(job.serviceType)} · {job.customerName ?? "Customer"}
                                 </span>
                                 <span className={jobBadgeClass(job.jobStatus)}>
-                                    {job.approvalStatus === "confirmed" ? statusLabel(job.jobStatus) : statusLabel(job.approvalStatus)}
+                                    {job.approvalStatus !== "confirmed" ? statusLabel(job.approvalStatus) : job.stageLabel ?? statusLabel(job.jobStatus)}
                                 </span>
                                 <span className={styles.rowMeta}>
                                     {formatWhen(job.dateTime)} · {job.pickup ? `${job.pickup} → ` : ""}{job.destination}

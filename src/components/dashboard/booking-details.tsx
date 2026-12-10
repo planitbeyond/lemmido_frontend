@@ -24,6 +24,11 @@ type Booking = {
     endsAt: string;
     serviceHrs: string | null;
     jobStatus: "scheduled" | "in_progress" | "running_over" | "completed";
+    // The helper's latest step (null before the first) and its label, e.g. "Driver has arrived"
+    jobStage: string | null;
+    stageLabel: string | null;
+    // The service's steps, each with when the helper marked it (null if not yet, or skipped)
+    stages: { key: string; label: string; at: string | null }[];
     expectedEndAt: string | null;
     completedAt: string | null;
     overrunAmount: number | null;
@@ -159,11 +164,11 @@ function useNow(intervalMs: number) {
 
 type Step = { label: string; detail?: string; state: "done" | "current" | "todo" };
 
-// Booked → confirmed → helper assigned → in service → completed
+// Booked → confirmed → helper assigned → each step the helper marks (on the way,
+// arrived… completed), with when it happened
 function timeline(b: Booking, hasHelper: boolean): Step[] {
     const confirmed = b.approvalStatus === "confirmed";
-    const started = b.jobStatus === "in_progress" || b.jobStatus === "running_over" || b.jobStatus === "completed";
-    const completed = b.jobStatus === "completed";
+    const current = b.stages.findIndex((s) => s.key === b.jobStage);
     const awaiting =
         b.approvalStatus === "pending_approval" ? "Our team is checking the price"
         : b.approvalStatus === "quoted" ? "Your quote is ready to accept"
@@ -173,8 +178,11 @@ function timeline(b: Booking, hasHelper: boolean): Step[] {
         { label: "Booked", done: true },
         { label: "Confirmed", detail: confirmed ? "Paid and confirmed" : awaiting, done: confirmed },
         { label: "Helper assigned", detail: hasHelper ? undefined : "A verified helper is assigned once it's confirmed", done: hasHelper },
-        { label: b.jobStatus === "running_over" ? "Running over time" : "Service in progress", done: started },
-        { label: "Completed", detail: b.completedAt ? formatWhen(b.completedAt) : undefined, done: completed },
+        ...b.stages.map((s, i) => ({
+            label: s.label,
+            detail: s.at ? formatWhen(s.at) : i === current + 1 && b.jobStatus === "running_over" ? "Running over time" : undefined,
+            done: i <= current,
+        })),
     ];
     const firstTodo = steps.findIndex((s) => !s.done);
     return steps.map((s, i) => ({ label: s.label, detail: s.detail, state: s.done ? "done" : i === firstTodo ? "current" : "todo" }));
@@ -185,7 +193,10 @@ function mapStatus(b: Booking, hasHelper: boolean, liveFresh: boolean) {
     if (CLOSED[b.approvalStatus]) return CLOSED[b.approvalStatus];
     if (b.jobStatus === "completed") return "Service completed";
     if (b.jobStatus === "running_over") return "Service running over time";
-    if (b.jobStatus === "in_progress") return liveFresh ? "Service in progress · live" : "Service in progress";
+    if (b.jobStatus === "in_progress") {
+        const label = b.stageLabel ?? "Service in progress";
+        return liveFresh ? `${label} · live` : label;
+    }
     if (hasHelper) return liveFresh ? "Your helper is on the way" : "Helper assigned";
     return "Waiting for confirmation";
 }
