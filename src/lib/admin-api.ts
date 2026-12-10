@@ -8,11 +8,15 @@ export type BookingRow = {
     serviceType: string | null;
     dateTime: string;
     destination: string;
+    // Trip distance in km. Older bookings can be null and older API versions omit it.
+    distanceKm?: string | null;
     approvalStatus: string;
     jobStatus: string;
     overrunStatus: string;
     quoteAmount: number | null;
     currency: string;
+    // The helper's time base to base, as a decimal string
+    effortHrs: string;
     customerName: string | null;
     customerPhone: string | null;
     helperName: string | null;

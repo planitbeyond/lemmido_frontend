@@ -17,7 +17,7 @@ export default function AdminBookingPage({ params }: { params: Promise<{ booking
 
 // Checks for an admin before anything is shown
 async function Content({ params }: { params: Promise<{ bookingId: string }> }) {
-    await requireAdmin();
+    const admin = await requireAdmin();
     const { bookingId } = await params;
-    return <AdminBooking key={bookingId} bookingId={bookingId} />;
+    return <AdminBooking key={bookingId} bookingId={bookingId} adminName={admin.name || admin.email} />;
 }
