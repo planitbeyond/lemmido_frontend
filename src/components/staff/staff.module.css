@@ -575,3 +575,63 @@
     color: var(--ink);
     font-weight: 600;
 }
+
+/* Helper portal: the location-sharing strip under the top bar */
+.shareBanner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 16px;
+    font-size: 13px;
+    border-bottom: 1px solid var(--line);
+}
+
+.shareLive {
+    background: #e7f4ec;
+    color: var(--ok);
+}
+
+.sharePaused {
+    background: #f4f4f6;
+    color: var(--body);
+}
+
+.shareProblem {
+    background: #fdf1dc;
+    color: var(--warn);
+}
+
+.shareDot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.shareLive .shareDot {
+    animation: sharePulse 1.6s ease-out infinite;
+}
+
+@keyframes sharePulse {
+    0% { box-shadow: 0 0 0 0 rgba(31, 122, 77, 0.5); }
+    100% { box-shadow: 0 0 0 7px rgba(31, 122, 77, 0); }
+}
+
+.shareText {
+    flex: 1;
+    min-width: 0;
+}
+
+.shareButton {
+    flex: none;
+    padding: 4px 12px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}

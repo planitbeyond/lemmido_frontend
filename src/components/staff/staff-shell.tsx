@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { authClient } from "../../lib/auth-client";
 import type { Portal } from "../../lib/roles";
+import { HelperLocationProvider, LocationBanner } from "./helper-location";
 import styles from "./staff.module.css";
 
 const NAV: Record<Portal, { href: string; label: string }[]> = {
@@ -37,7 +38,7 @@ export default function StaffShell({
     const signOut = () =>
         authClient.signOut({ fetchOptions: { onSuccess: () => router.replace(`/${portal}/login`) } });
 
-    return (
+    const frame = (
         <div className={styles.app}>
             <header className={styles.topbar}>
                 <Link href={`/${portal}`} className={styles.brand}>
@@ -66,9 +67,12 @@ export default function StaffShell({
                     <button type="button" className={styles.ghostButton} onClick={signOut}>Sign out</button>
                 </div>
             </header>
+            {portal === "helper" && <LocationBanner/>}
             <main className={styles.main}>{children}</main>
         </div>
     );
+    // Helpers share their location from every page of the portal while a job needs it
+    return portal === "helper" ? <HelperLocationProvider>{frame}</HelperLocationProvider> : frame;
 }
 
 // The portal's home only matches itself; other sections also match the pages under them

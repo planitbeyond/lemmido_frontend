@@ -430,7 +430,7 @@ export default function BookingView({
 
     let liveLine: string;
     if (viewer === "helper") {
-        liveLine = liveFresh ? "Sharing your live location" : b.jobStatus === "completed" ? "This job is complete." : "Share your location when you set out.";
+        liveLine = liveFresh ? "Sharing your live location" : b.jobStatus === "completed" ? "This job is complete." : "Your location is shared automatically from an hour before you leave base.";
     } else if (!helper) liveLine = `Live location appears here once ${viewer === "customer" ? "your" : "a"} helper is assigned.`;
     else if (!trackingToken) liveLine = b.jobStatus === "completed" ? "This service is complete." : "Live tracking isn't available for this booking.";
     else if (liveFresh && now !== null) liveLine = `Live location · updated ${ago(now - live!.timestamp)}`;

@@ -2,20 +2,20 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import BookingView, { type Live } from "../dashboard/booking-view";
-import LocationSharer from "./location-sharer";
+import BookingView from "../dashboard/booking-view";
 import type { Job } from "./helper-jobs";
+import { useLocationSharing } from "./helper-location";
 import { staffApi } from "./staff-api";
 import styles from "./staff.module.css";
 
 // One job, on the same page the customer sees (map, progress, details). Only here can
-// the job's progress be changed: the helper marks its steps one by one, and shares
-// their location while it runs.
+// the job's progress be changed: the helper marks its steps one by one. Their location
+// is shared by the portal itself while the job runs (helper-location.tsx).
 export default function HelperJob({ bookingId }: { bookingId: string }) {
     const [job, setJob] = useState<Job | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
-    const [ownLocation, setOwnLocation] = useState<Live | null>(null);
+    const sharing = useLocationSharing();
 
     const load = useCallback(async () => {
         const res = await staffApi<{ job: Job }>(`/helper/jobs/${encodeURIComponent(bookingId)}`);
@@ -37,6 +37,8 @@ export default function HelperJob({ bookingId }: { bookingId: string }) {
         setBusy(false);
         if (res.error) return setError(res.error);
         if (res.data?.job) setJob(res.data.job);
+        // Starting the job turns sharing on, finishing it off: no need to wait for the next check
+        sharing.refresh();
     }
 
     if (!job) {
@@ -60,7 +62,6 @@ export default function HelperJob({ bookingId }: { bookingId: string }) {
             {job.approvalStatus !== "confirmed" && (
                 <p className={styles.muted}>This booking isn&apos;t confirmed yet (waiting on the customer). You can start it once it is.</p>
             )}
-            {running && <LocationSharer onLocation={setOwnLocation}/>}
             {(canStart || running) && next && (
                 <div className={styles.actions}>
                     <button type="button" className={styles.button} disabled={busy} onClick={() => mark(next.key)}>
@@ -87,7 +88,8 @@ export default function HelperJob({ bookingId }: { bookingId: string }) {
             // The helper is the one looking; the page shows them the customer instead
             helper={{ name: null, phoneNumber: null }}
             customer={{ name: job.customerName, phoneNumber: job.customerPhone }}
-            ownLocation={ownLocation}
+            // Their own position, while the portal shares it for this job
+            ownLocation={sharing.job?.bookingId === job.bookingId ? sharing.location : null}
             back={{ href: "/helper/jobs", label: "My jobs" }}
             statusActions={statusActions}
         />
