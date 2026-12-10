@@ -1,6 +1,6 @@
 import { clientFields, cognitoCall, errorResponse, TOO_MANY } from "../../../../lib/cognito";
 
-// POST /api/signup/confirm  { username, code }
+// POST /api/signup/confirm  { username, code }  (username: the one /api/signup generated)
 // Confirms a new Cognito account with the code it emailed.
 // → 200 {}, or 4xx { error } with a message to show. The form then logs in.
 
@@ -9,6 +9,8 @@ const KNOWN_ERRORS = {
     ExpiredCodeException: { status: 400, message: "That code has expired. Please send a new one." },
     // Already confirmed (e.g. a second click): nothing left to do but log in
     NotAuthorizedException: { status: 409, message: "This account is already confirmed. Please log in." },
+    // Another Cognito login already has this email (made before it was checked here)
+    AliasExistsException: { status: 409, message: "An account with that email already exists. Please log in instead." },
     UserNotFoundException: { status: 404, message: "We couldn't find that account. Please sign up again." },
     TooManyFailedAttemptsException: TOO_MANY,
     TooManyRequestsException: TOO_MANY,

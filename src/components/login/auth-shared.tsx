@@ -74,8 +74,9 @@ async function postLogIn(path: string, body: unknown): Promise<LogInOutcome> {
 
 // Logs in through /api/login: signed in, a new password to set first, or the error.
 // With `portal`, only that staff portal's role may log in.
-export function startLogIn(username: string, password: string, portal?: Portal) {
-    return postLogIn("/api/login", { username, password, portal });
+export function startLogIn(email: string, password: string, portal?: Portal) {
+    // `username` is Cognito's name for it; the pool takes the email as an alias
+    return postLogIn("/api/login", { username: email, password, portal });
 }
 
 // The second step of startLogIn's challenge: their own password replaces the temporary one
@@ -85,8 +86,8 @@ export function setNewPassword(challenge: NewPasswordChallenge, newPassword: str
 
 // Logs in through /api/login. Null on success (the session cookie is set and
 // picked up), else the message to show.
-export async function logIn(username: string, password: string, portal?: Portal): Promise<string | null> {
-    const outcome = await startLogIn(username, password, portal);
+export async function logIn(email: string, password: string, portal?: Portal): Promise<string | null> {
+    const outcome = await startLogIn(email, password, portal);
     if ("error" in outcome) return outcome.error;
     if ("challenge" in outcome) return "Please log in on the log in page to set your new password.";
     return null;
