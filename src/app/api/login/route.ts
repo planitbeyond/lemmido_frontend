@@ -7,9 +7,9 @@ import type { Portal } from "../../../lib/roles";
 // exactly as the hosted sign-in does: same user, account and session rows.
 // → 200 with the session cookie, or 4xx { error } with a message to show.
 //
-// The Cognito app client needs ALLOW_USER_AUTH (it has it). The fields match the
-// hosted login: a username, or an email when the pool allows email as an alias.
-// Either is sent to Cognito as USERNAME, which resolves aliases itself.
+// The Cognito app client needs ALLOW_USER_AUTH (it has it). People sign in with their
+// email: the pool has it as a sign-in alias, so it's sent to Cognito as USERNAME, which
+// resolves aliases itself. (The `username` field name is Cognito's; it holds the email.)
 //
 // With `portal` ("admin" | "helper", from the staff login pages) the account must
 // also have that portal's role and not be deactivated. Otherwise the new session is
@@ -19,8 +19,7 @@ import type { Portal } from "../../../lib/roles";
 // added) gets 200 { challenge: "NEW_PASSWORD_REQUIRED", session, username } and no
 // cookie; the form then sends their new password to /api/login/new-password.
 
-// Cognito's own wording on the hosted page
-const WRONG_DETAILS = "Incorrect username, email or password.";
+const WRONG_DETAILS = "Incorrect email or password.";
 
 const KNOWN_ERRORS = {
     NotAuthorizedException: { status: 401, message: WRONG_DETAILS },
@@ -36,7 +35,7 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => null)) as { username?: unknown; password?: unknown; portal?: unknown } | null;
     const username = typeof body?.username === "string" ? body.username.trim() : "";
     const password = typeof body?.password === "string" ? body.password : "";
-    if (!username) return Response.json({ error: "Enter your username or email." }, { status: 400 });
+    if (!username) return Response.json({ error: "Enter your email." }, { status: 400 });
     if (!password) return Response.json({ error: "Enter your password." }, { status: 400 });
     const portal = body?.portal === "admin" || body?.portal === "helper" ? (body.portal as Portal) : null;
 

@@ -18,6 +18,8 @@ export type AdminHelper = {
     createdAt: string;
     age: number | null;
     upcomingJobs: number;
+    // Also signed up as a customer: deleting them only removes the helper role
+    customerAccount: boolean;
     profile: {
         cognitoUsername: string | null;
         title: string;
@@ -101,7 +103,6 @@ export function NewHelper() {
             method: "POST",
             body: {
                 name: text(form, "name"),
-                username: text(form, "username"),
                 email: text(form, "email"),
                 phone_number: text(form, "phone_number"),
                 ...profileBody(form),
@@ -122,24 +123,13 @@ export function NewHelper() {
                 <h1>Add helper</h1>
             </div>
             <p className={styles.muted}>
-                They&apos;ll get an email with their username and a temporary password. They sign in at <strong>/helper/login</strong> and choose their own password.
+                They&apos;ll get an email with a temporary password. They sign in at <strong>/helper/login</strong> with their email and choose their own password.
             </p>
             <form className={styles.card} onSubmit={handleSubmit}>
                 <h2>Login</h2>
                 <div className={styles.formGrid}>
                     <TextField label="Full name" name="name" required maxLength={150} autoComplete="off"/>
-                    <TextField
-                        label="Username"
-                        name="username"
-                        required
-                        pattern="[A-Za-z0-9._\-]{3,64}"
-                        title="3–64 letters, numbers, dots, dashes or underscores"
-                        hint="What they sign in with (their email works too). Letters, numbers, . _ -"
-                        autoCapitalize="none"
-                        spellCheck={false}
-                        autoComplete="off"
-                    />
-                    <TextField label="Email" name="email" type="email" required autoComplete="off" hint="The invite is sent here"/>
+                    <TextField label="Email" name="email" type="email" required autoComplete="off" hint="They sign in with it; the invite is sent here"/>
                     <TextField
                         label="Phone"
                         name="phone_number"
@@ -164,6 +154,7 @@ export function NewHelper() {
 // ---- /admin/helpers/[id]
 
 export function EditHelper({ helperId, invited }: { helperId: string; invited: boolean }) {
+    const router = useRouter();
     const [helper, setHelper] = useState<AdminHelper | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(invited ? "Helper added. The invite email is on its way." : null);
@@ -192,6 +183,26 @@ export function EditHelper({ helperId, invited }: { helperId: string; invited: b
         if (res.data?.helper) setHelper(res.data.helper);
         setNotice(done);
         window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // Removes the helper role; their whole account too when they aren't also a customer
+    async function handleDelete(helper: AdminHelper) {
+        const question = helper.customerAccount
+            ? `Remove ${helper.name} as a helper? They also have a customer account, which stays: they can still sign in and book.`
+            : `Delete ${helper.name}? Their helper account and login are removed for good.`;
+        if (!window.confirm(question)) return;
+        setError(null);
+        setNotice(null);
+        setBusy(true);
+        const res = await staffApi<{ result: "customer" | "deleted" }>(`/admin/helpers/${encodeURIComponent(helperId)}`, { method: "DELETE" });
+        if (res.error) {
+            setBusy(false);
+            setError(res.error);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            return;
+        }
+        router.push("/admin/helpers");
+        router.refresh();
     }
 
     function handleSave(event: React.FormEvent<HTMLFormElement>) {
@@ -227,7 +238,6 @@ export function EditHelper({ helperId, invited }: { helperId: string; invited: b
                 <h2>Login</h2>
                 <div className={styles.formGrid}>
                     <TextField label="Full name" name="name" required maxLength={150} defaultValue={helper.name}/>
-                    <TextField label="Username" name="username_readonly" readOnly defaultValue={p?.cognitoUsername ?? "—"} hint="Can't be changed"/>
                     <TextField label="Email" name="email_readonly" readOnly defaultValue={helper.email} hint="Can't be changed here"/>
                     <TextField
                         label="Phone"
@@ -276,7 +286,15 @@ export function EditHelper({ helperId, invited }: { helperId: string; invited: b
                             Deactivate
                         </button>
                     )}
+                    <button type="button" className={styles.dangerButton} disabled={busy} onClick={() => handleDelete(helper)}>
+                        {helper.customerAccount ? "Remove helper role" : "Delete helper"}
+                    </button>
                 </div>
+                <p className={styles.muted}>
+                    {helper.customerAccount
+                        ? "They also have a customer account, so removing them keeps their login and bookings as a customer."
+                        : "Deleting removes their login too. Helpers with past jobs can only be deactivated."}
+                </p>
             </section>
         </>
     );

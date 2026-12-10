@@ -43,7 +43,9 @@ export default function AccountMenu() {
         };
     }, [open]);
 
-    const user = session?.user as { name?: string | null; email?: string | null; phoneNumber?: string | null; role?: string | null } | undefined;
+    const user = session?.user as
+        | { name?: string | null; email?: string | null; phoneNumber?: string | null; role?: string | null; customerAccount?: boolean | null }
+        | undefined;
     const name = user?.name || user?.email || "My account";
     // Staff go to their own portal, never the customer dashboard
     const home = homeFor(user?.role);
@@ -89,6 +91,12 @@ export default function AccountMenu() {
                             <Link href={home} role="menuitem" className={styles.menuItem} onClick={() => setOpen(false)}>
                                 {homeLabel}
                             </Link>
+                            {/* Helpers who signed up for a customer account can also book */}
+                            {user?.role === "employee" && user.customerAccount === true && (
+                                <Link href="/dashboard" role="menuitem" className={styles.menuItem} onClick={() => setOpen(false)}>
+                                    My bookings
+                                </Link>
+                            )}
                             <button
                                 type="button"
                                 role="menuitem"

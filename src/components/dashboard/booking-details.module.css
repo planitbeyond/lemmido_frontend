@@ -643,3 +643,114 @@
         align-items: start;
     }
 }
+
+/* Inside the staff portals' frame, which already sets the width and padding */
+.embedded .shell {
+    width: 100%;
+    padding: 0;
+}
+
+/* Schedule: a calendar tile for the day, then the times (like the helper's job list) */
+.scheduleHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.whenChip {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #fff;
+    border: 1px solid var(--tint-line);
+    color: var(--body);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.whenSoon {
+    border-color: var(--red);
+    background: var(--red);
+    color: #fff;
+}
+
+.schedule {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 16px;
+    align-items: center;
+}
+
+.dateTile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 10px 4px;
+    border-radius: 12px;
+    background: #fff;
+    border: 1px solid var(--tint-line);
+    box-shadow: var(--card-shadow);
+    line-height: 1.1;
+    text-align: center;
+}
+
+.dateMonth {
+    align-self: stretch;
+    margin: -10px -4px 4px;
+    padding: 4px 0;
+    border-radius: 11px 11px 0 0;
+    background: var(--red);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.dateDay {
+    font-size: 30px;
+    font-weight: 700;
+    color: var(--title);
+}
+
+.dateWeekday {
+    font-size: 12px;
+    color: var(--body);
+}
+
+.times {
+    display: grid;
+    gap: 8px;
+}
+
+.times > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px dashed var(--tint-line);
+    font-size: 14px;
+}
+
+.times > div:last-child {
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+.times dt {
+    color: var(--body);
+}
+
+.times dd {
+    font-weight: 600;
+    color: var(--title);
+    text-align: right;
+}
+
+.times .timeMain dd {
+    font-size: 18px;
+    color: var(--red-dark);
+}
