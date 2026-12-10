@@ -457,6 +457,8 @@ export default function AdminDashboard({ adminName }: { adminName: string }) {
                             {counts[t.id] !== undefined && <span className={styles.tabCount}>{counts[t.id]}</span>}
                         </a>
                     ))}
+                    {/* Helper management is its own page, not a section of this one */}
+                    <Link href="/admin/helpers" className={styles.tab}>Helpers</Link>
                 </nav>
             }
         >
