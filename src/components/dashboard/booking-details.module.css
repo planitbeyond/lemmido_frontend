@@ -220,6 +220,33 @@
     color: var(--red);
 }
 
+/* Time and distance left on the live route, like Google Maps' trip card */
+.mapEta {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 8px 14px;
+    border-left: 4px solid var(--red);
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 6px 18px rgba(20, 20, 20, 0.12);
+}
+
+.mapEta strong {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: #188038;
+}
+
+.mapEta span {
+    font-size: 12px;
+    color: var(--body);
+}
+
 .mapBar {
     position: absolute;
     right: 14px;
@@ -252,11 +279,77 @@
     color: var(--muted);
 }
 
-.mapBar .btnRed {
+.mapBar .btnRed,
+.mapBar .btnOutline {
     flex: none;
     height: 36px;
     margin: 0;
     padding: 0 18px;
+}
+
+/* "Start navigation", with where it goes underneath */
+.mapBar .navButton {
+    height: 44px;
+    padding: 0 20px 0 16px;
+}
+
+.mapBar .navText {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    font-size: 14px;
+    line-height: 1.15;
+    color: #fff;
+}
+
+.mapBar .navText small {
+    font-size: 11px;
+    font-weight: 500;
+    opacity: 0.85;
+}
+
+/* The map bar's buttons: the bar's own div rules (column, small grey text) don't apply */
+.mapBar .mapActions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    flex: none;
+}
+
+.btnOutline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1.5px solid var(--red);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--red);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.btnOutline:hover {
+    background: var(--red-soft);
+}
+
+@media (max-width: 560px) {
+    .mapBar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .mapBar .mapActions {
+        justify-content: stretch;
+    }
+
+    .mapBar .mapActions > * {
+        flex: 1;
+    }
 }
 
 /* Your staff */

@@ -6,7 +6,7 @@ import { formatMoney } from "../../lib/currency";
 import { ArrowLeft, Phone, WhatsApp } from "../landing/icons";
 import { WHATSAPP_URL } from "../landing/site-header";
 import { PhoneIcon } from "./dashboard-icons";
-import TrackingMap from "./tracking-map";
+import TrackingMap, { type Heading } from "./tracking-map";
 import styles from "./booking-details.module.css";
 
 // The booking page the customer sees, also used by the helper and admin portals so all
@@ -201,6 +201,57 @@ function timeline(b: ViewBooking, hasHelper: boolean, viewer: Viewer): Step[] {
     ];
     const firstTodo = steps.findIndex((s) => !s.done);
     return steps.map((s, i) => ({ label: s.label, detail: s.detail, state: s.done ? "done" : i === firstTodo ? "current" : "todo" }));
+}
+
+// Where the helper is heading at their current step, for the map's live route:
+// to the pickup when setting out (or the property, which has no pickup), on to the
+// destination once they've set off with the customer, and back to the pickup on
+// the way home. Nowhere while they're at a stop, or once the job is over.
+function liveTarget(b: ViewBooking, closed: boolean): Heading {
+    if (closed || b.jobStatus === "completed") return null;
+    const toPickup: Heading = b.pickup ? { to: "pickup", label: "to pickup" } : { to: "destination", label: "to destination" };
+    switch (b.jobStage) {
+        case null:
+        case "on_the_way":
+            return toPickup;
+        case "picked_up":
+            return { to: "destination", label: "to destination" };
+        case "heading_back":
+            return b.pickup ? { to: "pickup", label: "to home" } : null;
+        default:
+            return null;
+    }
+}
+
+// Where the helper's next stop is, for their "Start navigation" button: like the live
+// route, but also while they wait at a stop, pointing at where they go next
+function nextStop(b: ViewBooking, closed: boolean): { address: string; label: string } | null {
+    if (closed || b.jobStatus === "completed") return null;
+    const pickup = b.pickup ? { address: b.pickup, label: "pickup" } : null;
+    const destination = { address: b.destination, label: "destination" };
+    // Driver and companion jobs come back; airport transfers and property jobs don't
+    const comesBack = b.stages.some((s) => s.key === "heading_back");
+    switch (b.jobStage) {
+        case null:
+        case "on_the_way":
+            return pickup ?? destination;
+        case "arrived":
+            // At the property there's nowhere further to go
+            return pickup ? destination : null;
+        case "picked_up":
+            return destination;
+        case "at_destination":
+        case "heading_back":
+            return comesBack && b.pickup ? { address: b.pickup, label: "home" } : null;
+        default:
+            return null;
+    }
+}
+
+// Google Maps' universal link for driving directions: on a phone it opens the Google
+// Maps app straight into turn-by-turn navigation from where they are
+function navigationUrl(address: string) {
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}&travelmode=driving&dir_action=navigate`;
 }
 
 // What the map's status chip says
@@ -406,6 +457,10 @@ export default function BookingView({
         </span>
     );
 
+    // Only the helper drives; everyone else just watches
+    const stop = viewer === "helper" ? nextStop(b, Boolean(closed)) : null;
+    const navigation = stop ? { url: navigationUrl(stop.address), label: stop.label } : null;
+
     return (
         <div className={viewer === "customer" ? styles.page : `${styles.page} ${styles.embedded}`}>
             <div className={styles.shell}>
@@ -414,6 +469,9 @@ export default function BookingView({
                         pickup={b.pickup}
                         destination={b.destination}
                         helper={live}
+                        helperStatus={b.stageLabel}
+                        heading={liveTarget(b, Boolean(closed))}
+                        navigate={viewer === "helper" ? navigation : null}
                         status={mapStatus(b, helper !== null, liveFresh, viewer)}
                         detail={liveLine}
                         live={happeningNow}
