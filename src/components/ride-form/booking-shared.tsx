@@ -35,7 +35,7 @@ export function accountDetails(user: { phoneNumber?: string | null } | undefined
 
 // Small outline icons for the service named above each step's heading, drawn in the
 // text colour (currentColor) on a 16px grid
-export type ServiceIconName = "driver" | "companion" | "hospital_visit" | "property";
+export type ServiceIconName = "driver" | "companion" | "hospital_visit" | "airport_transfer" | "property";
 
 const SERVICE_ICON_PATHS: Record<ServiceIconName, React.ReactNode> = {
     // A car from the front
@@ -63,6 +63,13 @@ const SERVICE_ICON_PATHS: Record<ServiceIconName, React.ReactNode> = {
             <rect x="2" y="2" width="12" height="12" rx="3"/>
             <path d="M8 5v6M5 8h6"/>
         </>
+    ),
+    // A plane, nose up and to the right: drawn pointing straight up (rounded nose,
+    // swept wings, small tailplane), then turned 45° about the centre
+    airport_transfer: (
+        <g transform="rotate(45 8 8)">
+            <path d="M8 1.25c.75 0 1.25.75 1.25 1.75V6l4.75 3v1.5L9.25 9.25V12l1.5 1.25v1.25L8 13.9l-2.75.6v-1.25L6.75 12V9.25L2 10.5V9l4.75-3V3c0-1 .5-1.75 1.25-1.75Z"/>
+        </g>
     ),
     // A house
     property: (
@@ -167,5 +174,21 @@ export function PlaceIcon({ field }: { field: "from" | "to" }) {
         <span className={styles.placeIcon}>
             <Image src="/booking/drop-icon.svg" alt="" width={30} height={30}/>
         </span>
+    );
+}
+
+// The airport transfer's two directions: the standard airport take-off and landing
+// signs, from Google's Material Symbols ("flight_takeoff" and "flight_land", rounded,
+// weight 400; Apache License 2.0). Solid, so they stay clear at the cards' 26px.
+const AIRPORT_DIRECTION_PATHS = {
+    to: "M822-501 230-342q-20 5-38-2.5T163-369L66-530q-8-14-2-29.5T86-580l19-5q8-2 16.5-.5T136-579l103 87 165-45-177-236q-13-17-6-38.5t28-26.5l18-5q10-2 19.5 0t17.5 9l294 246 184-50q29-7 53.5 8t32.5 44q8 28-5.5 52.5T822-501ZM150-120q-13 0-21.5-8.5T120-150q0-13 8.5-21.5T150-180h660q13 0 21.5 8.5T840-150q0 13-8.5 21.5T810-120H150Z",
+    from: "M150-120q-13 0-21.5-8.5T120-150q0-13 8.5-21.5T150-180h660q13 0 21.5 8.5T840-150q0 13-8.5 21.5T810-120H150Zm603-209L164-498q-20-5-32-21t-12-36v-189q0-17 13.5-27t29.5-5l19 5q8 2 14 8t9 14l44 127 164 47-30-294q-2-22 15-36t38-8l17 5q10 3 17.5 9.5T481-882l125 363 183 52q22 7 36.5 25.5T840-398q0 32-25.5 56T753-329Z",
+};
+
+export function AirportDirectionIcon({ direction, className }: { direction: "to" | "from"; className?: string }) {
+    return (
+        <svg className={className} viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">
+            <path d={AIRPORT_DIRECTION_PATHS[direction]}/>
+        </svg>
     );
 }

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { authClient } from "../../lib/auth-client";
+import { homeFor } from "../../lib/roles";
 import { User } from "./icons";
 import styles from "./landing.module.css";
 
@@ -42,8 +43,11 @@ export default function AccountMenu() {
         };
     }, [open]);
 
-    const user = session?.user as { name?: string | null; email?: string | null; phoneNumber?: string | null } | undefined;
+    const user = session?.user as { name?: string | null; email?: string | null; phoneNumber?: string | null; role?: string | null } | undefined;
     const name = user?.name || user?.email || "My account";
+    // Staff go to their own portal, never the customer dashboard
+    const home = homeFor(user?.role);
+    const homeLabel = user?.role === "admin" ? "Admin portal" : user?.role === "employee" ? "My jobs" : "My dashboard";
 
     return (
         <div ref={rootRef} className={styles.account}>
@@ -74,7 +78,7 @@ export default function AccountMenu() {
                 <div id={menuId} role="menu" className={styles.accountMenu}>
                     {session ? (
                         <>
-                            <Link href="/dashboard" role="menuitem" className={styles.profile} onClick={() => setOpen(false)}>
+                            <Link href={home} role="menuitem" className={styles.profile} onClick={() => setOpen(false)}>
                                 <span className={styles.profileAvatar}>{user?.name ? initials(user.name) : <User size={18}/>}</span>
                                 <div>
                                     <strong>{name}</strong>
@@ -82,8 +86,8 @@ export default function AccountMenu() {
                                     {user?.phoneNumber && <span>{user.phoneNumber}</span>}
                                 </div>
                             </Link>
-                            <Link href="/dashboard" role="menuitem" className={styles.menuItem} onClick={() => setOpen(false)}>
-                                My dashboard
+                            <Link href={home} role="menuitem" className={styles.menuItem} onClick={() => setOpen(false)}>
+                                {homeLabel}
                             </Link>
                             <button
                                 type="button"
