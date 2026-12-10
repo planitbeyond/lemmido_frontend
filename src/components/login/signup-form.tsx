@@ -49,10 +49,16 @@ export default function SignupForm() {
         }
         setError(null);
         setBusy(true);
-        const result = await postJson<{ confirmed: boolean; sentTo: string }>("/api/signup", { name, username, email, password });
+        const result = await postJson<{ confirmed: boolean; sentTo: string; linked?: boolean }>("/api/signup", { name, username, email, password });
         if (result.error) {
             setError(result.error);
             setBusy(false);
+            return;
+        }
+        // A helper's login: their customer account was added and they're signed in
+        if (result.linked) {
+            router.replace(callbackURL);
+            router.refresh();
             return;
         }
         // A pool that confirms accounts by itself needs no code
@@ -121,6 +127,9 @@ export default function SignupForm() {
             <p className={styles.switch}>
                 Already have an account?
                 <Link href={loginHref}>Log in</Link>
+            </p>
+            <p className={styles.switch}>
+                Lemmido helper? Sign up with your helper username, email and password to book as a customer too.
             </p>
         </AuthCard>
     );

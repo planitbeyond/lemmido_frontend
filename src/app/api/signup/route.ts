@@ -1,4 +1,5 @@
-import { clientFields, cognitoCall, errorResponse, TOO_MANY } from "../../../lib/cognito";
+import { auth } from "../../../lib/auth";
+import { clientFields, cognitoCall, errorResponse, passwordSignIn, sessionResponse, TOO_MANY } from "../../../lib/cognito";
 
 // POST /api/signup  { name, username, email, password }
 // Creates the Cognito account with the same fields as the hosted sign-up page, plus
@@ -6,6 +7,18 @@ import { clientFields, cognitoCall, errorResponse, TOO_MANY } from "../../../lib
 // Cognito then emails a code, confirmed with POST /api/signup/confirm.
 // → 200 { confirmed, sentTo } (sentTo is the masked email the code went to),
 //   or 4xx { error } with a message to show.
+//
+// A helper (added by an admin, so helper-only) signs up with their helper username,
+// email and password to also get a customer account. That's the only way it's added:
+// their login is checked with Cognito, customer_account is turned on for that same
+// user, and they're signed in. → 200 { linked: true } with the session cookie.
+
+const TAKEN = { error: "An account with that email already exists. Please log in instead." };
+const HELPER_LOGIN = {
+    error: "This email belongs to a helper account. To add a customer account, use your helper username and password.",
+};
+
+type ExistingUser = { id: string; email: string; role?: string | null; customerAccount?: boolean | null };
 
 type SignUpResult = {
     UserConfirmed: boolean;
@@ -34,6 +47,17 @@ export async function POST(request: Request) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return Response.json({ error: "Enter a valid email address." }, { status: 400 });
     if (!password) return Response.json({ error: "Enter a password." }, { status: 400 });
 
+    // An email we already have: only a helper-only account can sign up again (to add
+    // a customer account); everyone else logs in
+    const ctx = await auth.$context;
+    const existing = (await ctx.internalAdapter.findUserByEmail(email.toLowerCase()))?.user as ExistingUser | undefined;
+    if (existing) {
+        if (existing.role === "employee" && existing.customerAccount === false) {
+            return addCustomerAccount(request, existing, username, password);
+        }
+        return Response.json(TAKEN, { status: 409 });
+    }
+
     const { result, error } = await cognitoCall<SignUpResult>("SignUp", {
         ...clientFields(username),
         Username: username,
@@ -46,4 +70,41 @@ export async function POST(request: Request) {
         confirmed: result.UserConfirmed,
         sentTo: result.CodeDeliveryDetails?.Destination ?? email,
     });
+}
+
+// Turns on the customer account of a helper-only user, once they prove the helper
+// login is theirs: their username and password must sign in to that same user
+async function addCustomerAccount(request: Request, helper: ExistingUser, username: string, password: string) {
+    const { result, error } = await passwordSignIn(username, password);
+    if (error) {
+        return errorResponse("signup", error, {
+            NotAuthorizedException: { status: 401, message: HELPER_LOGIN.error },
+            UserNotFoundException: { status: 401, message: HELPER_LOGIN.error },
+            TooManyRequestsException: TOO_MANY,
+            LimitExceededException: TOO_MANY,
+        });
+    }
+    if (result.ChallengeName === "NEW_PASSWORD_REQUIRED") {
+        return Response.json(
+            { error: "Log in to the helper portal once to set your password, then sign up here with it." },
+            { status: 409 },
+        );
+    }
+    if (!result.AuthenticationResult) return Response.json(HELPER_LOGIN, { status: 401 });
+
+    const res = await sessionResponse(request, result.AuthenticationResult);
+    if (!res.ok) return res;
+    const data = (await res.clone().json().catch(() => null)) as { token?: string; user?: { id?: string } } | null;
+    const ctx = await auth.$context;
+    if (data?.user?.id !== helper.id) {
+        // A real login, but another account's: don't leave that session behind
+        if (data?.token) await ctx.internalAdapter.deleteSession(data.token).catch(() => undefined);
+        return Response.json(HELPER_LOGIN, { status: 401 });
+    }
+
+    await ctx.internalAdapter.updateUser(helper.id, { customerAccount: true });
+    // The session cookie from the sign-in, with our own answer
+    const headers = new Headers();
+    for (const cookie of res.headers.getSetCookie()) headers.append("set-cookie", cookie);
+    return Response.json({ linked: true }, { headers });
 }

@@ -12,11 +12,27 @@ const NAV: Record<Portal, { href: string; label: string }[]> = {
     helper: [{ href: "/helper", label: "Dashboard" }, { href: "/helper/jobs", label: "My jobs" }],
 };
 
+// Helpers can also be customers, once they sign up with their helper login: then a way
+// out to the customer site, else a link to sign up
+const CUSTOMER_LINKS = [{ href: "/", label: "Book a service" }, { href: "/dashboard", label: "My bookings" }];
+const ADD_CUSTOMER_ACCOUNT = [{ href: "/signup?callbackURL=/dashboard", label: "Create customer account" }];
+
 const PORTAL_NAME: Record<Portal, string> = { admin: "Admin", helper: "Helper" };
 
-// The staff portals' frame: their own top bar with nothing from the customer site
-// (no site header, account menu, booking links or customer dashboard)
-export default function StaffShell({ portal, userName, children }: { portal: Portal; userName: string; children: React.ReactNode }) {
+// The staff portals' frame: their own top bar instead of the customer site's header.
+// Helpers also get links out to the customer site, since they can book too.
+export default function StaffShell({
+    portal,
+    userName,
+    customerAccount,
+    children,
+}: {
+    portal: Portal;
+    userName: string;
+    customerAccount: boolean;
+    children: React.ReactNode;
+}) {
+    const customerLinks = portal !== "helper" ? [] : customerAccount ? CUSTOMER_LINKS : ADD_CUSTOMER_ACCOUNT;
     const router = useRouter();
     const pathname = usePathname();
     const signOut = () =>
@@ -37,6 +53,11 @@ export default function StaffShell({ portal, userName, children }: { portal: Por
                             className={styles.navItem}
                             aria-current={isCurrent(pathname, item.href, portal) ? "page" : undefined}
                         >
+                            {item.label}
+                        </Link>
+                    ))}
+                    {customerLinks.map((item) => (
+                        <Link key={item.href} href={item.href} className={styles.navItem}>
                             {item.label}
                         </Link>
                     ))}

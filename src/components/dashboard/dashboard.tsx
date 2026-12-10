@@ -413,9 +413,10 @@ export default function Dashboard() {
                             </a>
                         </li>
                     ))}
-                    {session.user.role === "admin" && (
+                    {/* A helper booking as a customer can go back to their helper portal */}
+                    {session.user.role === "employee" && (
                         <li>
-                            <Link href="/admin" className={styles.navItem} aria-label="Admin dashboard" title="Admin dashboard">
+                            <Link href="/helper" className={styles.navItem} aria-label="Helper dashboard" title="Helper dashboard">
                                 <ShieldIcon size={18}/>
                             </Link>
                         </li>

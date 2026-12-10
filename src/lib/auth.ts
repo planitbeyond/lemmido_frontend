@@ -18,6 +18,9 @@ export const auth = betterAuth({
       // customer | admin | employee (helper). Set in the database only, never at sign-in:
       // input: false stops users making themselves an admin. The backend checks the role itself on admin routes.
       role: { type: "string", required: false, input: false, defaultValue: "customer", fieldName: "role" },
+      // Whether they can book as a customer. Helpers an admin adds start without it and
+      // turn it on themselves by signing up with their helper login (/api/signup)
+      customerAccount: { type: "boolean", required: false, input: false, defaultValue: true, fieldName: "customer_account" },
       // Set when a staff account is turned off; they can't use the staff portals
       deactivatedAt: { type: "date", required: false, input: false, fieldName: "deactivated_at" },
     },
