@@ -1,0 +1,194 @@
+/* Helper management pages. Built on the admin styles (admin.module.css) and the
+   dashboard's (dashboard.module.css); the colours are the variables the admin
+   shell sets. */
+
+.stack {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+/* The helper list */
+.list {
+    display: grid;
+    gap: 10px;
+}
+
+.row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    color: inherit;
+    text-decoration: none;
+    background: #fff;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.row:hover {
+    border-color: var(--red);
+    box-shadow: var(--card-shadow);
+}
+
+.avatar {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--red-soft);
+    color: var(--red-dark);
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.avatarLarge {
+    width: 64px;
+    height: 64px;
+    font-size: 22px;
+}
+
+.identity {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.rowMain {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+}
+
+.rowTitle {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.rowMeta {
+    color: var(--body);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.rowSide {
+    display: grid;
+    justify-items: end;
+    gap: 6px;
+    text-align: right;
+}
+
+.tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.tag {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #faf6f9;
+    border: 1px solid #ecdde9;
+    color: var(--red-dark);
+    font-size: 12px;
+}
+
+/* The forms */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 14px 20px;
+}
+
+/* admin.module.css caps a field's width; in this grid the column sets it */
+.grid > label {
+    max-width: none;
+}
+
+.wide {
+    grid-column: 1 / -1;
+}
+
+.hint {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.fieldset {
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+}
+
+.fieldset legend {
+    padding: 0 6px;
+    color: var(--body);
+    font-size: 13px;
+}
+
+.checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 22px;
+}
+
+.check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text);
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.check input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--red);
+}
+
+/* Deactivate and delete */
+.danger {
+    border-color: #b42318;
+    color: #b42318;
+}
+
+.danger:hover {
+    background: #fdecea;
+}
+
+.dangerSolid {
+    background: #b42318;
+}
+
+.dangerSolid:hover {
+    background: #8f1c13;
+}
+
+.ask {
+    display: grid;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid #f5c2bd;
+    border-radius: 10px;
+    background: #fdf3f2;
+    color: var(--text);
+    font-size: 14px;
+}
+
+@media (max-width: 560px) {
+    .row {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .rowSide {
+        grid-column: 2;
+        justify-items: start;
+        text-align: left;
+    }
+}

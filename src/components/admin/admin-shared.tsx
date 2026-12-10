@@ -1,23 +1,13 @@
 "use client";
 
-// What both admin pages use: loading data, formatting, the shell (sidebar, top
-// bar, alert bell) and the small action controls.
+// Data loading, formatting, the admin shell and shared action controls.
 
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authClient } from "../../lib/auth-client";
 import { adminFetch, AdminApiError, type Helper } from "../../lib/admin-api";
-import {
-    BellIcon,
-    CalendarIcon,
-    ClockIcon,
-    GridIcon,
-    LogoutIcon,
-    PersonIcon,
-    WalletIcon,
-} from "../dashboard/dashboard-icons";
+import { BellIcon, LogoutIcon } from "../dashboard/dashboard-icons";
 import base from "../dashboard/dashboard.module.css";
 import styles from "./admin.module.css";
 
@@ -26,7 +16,7 @@ import styles from "./admin.module.css";
 // GET /admin{path}, again whenever reload() is called and every `pollMs`.
 // The last data stays on screen while it reloads, and if a reload fails.
 export function useAdminData<T>(path: string | null, pollMs?: number) {
-    const [loaded, setLoaded] = useState<{ path: string; data?: T; error?: string } | null>(null);
+    const [loaded, setLoaded] = useState<{ path: string; version: number; data?: T; error?: string } | null>(null);
     const [version, setVersion] = useState(0);
 
     useEffect(() => {
@@ -34,10 +24,12 @@ export function useAdminData<T>(path: string | null, pollMs?: number) {
         const controller = new AbortController();
         const load = () =>
             adminFetch<T>(path, { signal: controller.signal })
-                .then((data) => setLoaded({ path, data }))
+                .then((data) => {
+                    if (!controller.signal.aborted) setLoaded({ path, version, data });
+                })
                 .catch((error: Error) => {
-                    if (error.name === "AbortError") return;
-                    setLoaded((last) => ({ path, data: last?.path === path ? last.data : undefined, error: error.message }));
+                    if (controller.signal.aborted || error.name === "AbortError") return;
+                    setLoaded((last) => ({ path, version, data: last?.path === path ? last.data : undefined, error: error.message }));
                 });
         void load();
         const timer = pollMs ? setInterval(load, pollMs) : undefined;
@@ -50,7 +42,7 @@ export function useAdminData<T>(path: string | null, pollMs?: number) {
     const reload = useCallback(() => setVersion((v) => v + 1), []);
     // Never another path's data
     const current = loaded && loaded.path === path ? loaded : null;
-    return { data: current?.data, error: current?.error, reload };
+    return { data: current?.data, error: current?.error, refreshing: version > 0 && current?.version !== version, reload };
 }
 
 // ---------- Actions ----------
@@ -267,12 +259,12 @@ export function formatMoney(amount: number | null, currency: string) {
     return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: digits, minimumFractionDigits: digits }).format(amount / 100);
 }
 
-// India time, where every job happens: "06:00 AM Sun, 08 Sep 2027"
+// India time, where every job happens: "06:00 AM IST Sun, 08 Sep 2027"
 export function formatWhen(iso: string) {
     const d = new Date(iso);
     const time = d.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true }).toUpperCase();
     const day = d.toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", weekday: "short", day: "2-digit", month: "short", year: "numeric" });
-    return `${time} ${day.replace(/^(\w+) /, "$1, ")}`;
+    return `${time} IST ${day.replace(/^(\w+) /, "$1, ")}`;
 }
 
 export function bookingHref(bookingId: string) {
@@ -281,61 +273,45 @@ export function bookingHref(bookingId: string) {
 
 // ---------- Shell ----------
 
-const NAV = [
-    { href: "/admin#top", label: "Dashboard", Icon: GridIcon },
-    { href: "/admin#alerts", label: "Alerts", Icon: BellIcon },
-    { href: "/admin#to-approve", label: "To be approved", Icon: ClockIcon },
-    { href: "/admin#approved", label: "Approved bookings", Icon: CalendarIcon },
-    { href: "/admin#extra-bills", label: "Extra bills", Icon: WalletIcon },
-    { href: "/admin#awaiting", label: "Awaiting customer", Icon: PersonIcon },
-];
-
 export function AdminShell({
+    adminName,
     alertCount,
-    search,
+    tabs,
     children,
 }: {
+    adminName: string;
     // Undefined until the alerts have loaded
     alertCount: number | undefined;
-    // The top bar's left side
-    search?: React.ReactNode;
+    // The section tabs under the top bar
+    tabs?: React.ReactNode;
     children: React.ReactNode;
 }) {
     const router = useRouter();
     const signOut = () => authClient.signOut({ fetchOptions: { onSuccess: () => router.push("/") } });
-    const bellLabel = alertCount ? `${alertCount} open alert${alertCount === 1 ? "" : "s"}` : "No open alerts";
+    const bellLabel = alertCount === undefined ? "Alerts" : `Alerts (${alertCount} open)`;
 
     return (
-        <div className={base.app} id="top">
-            <nav className={base.sidebar} aria-label="Admin">
-                {/* Admins are sent away from the customer pages, so the logo stays in admin */}
-                <Link href="/admin" className={base.logo} aria-label="Admin dashboard">
+        <div className={styles.shell} id="top">
+            <header className={styles.top}>
+                <a href={tabs ? "#overview" : "/admin"} className={styles.logo} aria-label="Lemmido admin dashboard">
                     <Image src="/landing/logo-mark.svg" alt="" width={36} height={33}/>
-                </Link>
-                <ul className={base.navList}>
-                    {NAV.map(({ href, label, Icon }) => (
-                        <li key={href}>
-                            <Link href={href} className={base.navItem} aria-label={label} title={label}>
-                                <Icon size={18}/>
-                            </Link>
-                        </li>
-                    ))}
-                </ul>
-                <button type="button" className={base.navItem} onClick={signOut} aria-label="Sign out" title="Sign out">
-                    <LogoutIcon size={18}/>
-                </button>
-            </nav>
-
-            <div className={base.main}>
-                <header className={base.topbar}>
-                    {search}
-                    <Link href="/admin#alerts" className={base.bell} aria-label={bellLabel} title={bellLabel}>
-                        <BellIcon size={18}/>
-                        {Boolean(alertCount) && <span className={styles.badge}>{alertCount}</span>}
-                    </Link>
-                </header>
-                {children}
-            </div>
+                    <span>Lemmido Admin</span>
+                </a>
+                <a href={tabs ? "#alerts" : "/admin#alerts"} className={base.bell} aria-label={bellLabel} title={bellLabel}>
+                    <BellIcon size={18}/>
+                    {Boolean(alertCount) && <span className={styles.badge} aria-hidden="true">{alertCount}</span>}
+                </a>
+                <div className={styles.account}>
+                    <p className={styles.accountIdentity}>
+                        <span className={base.srOnly}>Signed in as </span>{adminName}
+                    </p>
+                    <button type="button" className={styles.signOut} onClick={signOut} aria-label="Sign out" title="Sign out">
+                        <LogoutIcon size={18}/>
+                    </button>
+                </div>
+            </header>
+            {tabs}
+            <div className={base.main}>{children}</div>
         </div>
     );
 }

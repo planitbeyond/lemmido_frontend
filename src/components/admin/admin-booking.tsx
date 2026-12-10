@@ -230,7 +230,7 @@ function Details({ detail }: { detail: BookingDetail }) {
     );
 }
 
-export default function AdminBooking({ bookingId }: { bookingId: string }) {
+export default function AdminBooking({ bookingId, adminName }: { bookingId: string; adminName: string }) {
     const id = encodeURIComponent(bookingId);
     const detail = useAdminData<BookingDetail>(`/bookings/${id}`);
     const history = useAdminData<{ alerts: ResolvedAlert[] }>(`/bookings/${id}/alerts`);
@@ -252,7 +252,7 @@ export default function AdminBooking({ bookingId }: { bookingId: string }) {
     );
 
     return (
-        <AdminShell alertCount={alerts.data?.alerts.length}>
+        <AdminShell adminName={adminName} alertCount={alerts.data?.alerts.length}>
             <Link href="/admin" className={styles.link}>← Admin dashboard</Link>
             {!detail.data && !detail.error && <p className={base.muted}>Loading the booking…</p>}
             {detail.error && <p className={`${styles.notice} ${styles.noticeBad}`} role="alert">{detail.error}</p>}

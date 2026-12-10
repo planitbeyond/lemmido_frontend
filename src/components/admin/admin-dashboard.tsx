@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { AdminAlert, BookingDetail, BookingRow, DashboardData, ExtraBill } from "../../lib/admin-api";
@@ -46,11 +46,75 @@ function matchesRow(query: string, b: BookingRow) {
         statusOf(b.approvalStatus, b.jobStatus).label);
 }
 
-function Row({ booking, action }: { booking: BookingRow; action: string }) {
-    const status = statusOf(booking.approvalStatus, booking.jobStatus);
+function bookingMetric(raw: string | null | undefined) {
+    if (!raw?.trim()) return null;
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+type BookingMetricsData = Partial<Pick<BookingRow, "effortHrs" | "distanceKm">>;
+type SortableBooking = Pick<BookingRow, "dateTime"> & BookingMetricsData;
+
+const SORT_OPTIONS = {
+    appointment: { label: "Time", ascending: "earliest", descending: "latest", value: (row: SortableBooking) => Date.parse(row.dateTime) },
+    duration: { label: "Duration", ascending: "shortest", descending: "longest", value: (row: SortableBooking) => bookingMetric(row.effortHrs) },
+    distance: { label: "Distance", ascending: "shortest", descending: "longest", value: (row: SortableBooking) => bookingMetric(row.distanceKm) },
+};
+
+type SortKey = keyof typeof SORT_OPTIONS;
+type SortDirection = "ascending" | "descending";
+type SortOrder = "original" | `${SortKey}-${SortDirection}`;
+type SortSelection = { order: SortOrder; onChange: (order: SortOrder) => void };
+
+function sortRows<T extends SortableBooking>(rows: T[], order: SortOrder = "original"): T[] {
+    if (order === "original") return rows;
+    const [key, direction] = order.split("-") as [SortKey, SortDirection];
+    const { value } = SORT_OPTIONS[key];
+    const sign = direction === "ascending" ? 1 : -1;
+    return [...rows].sort((a, b) => {
+        const av = value(a);
+        const bv = value(b);
+        const aMissing = av === null || !Number.isFinite(av);
+        const bMissing = bv === null || !Number.isFinite(bv);
+        if (aMissing || bMissing) return Number(aMissing) - Number(bMissing);
+        return (av - bv) * sign;
+    });
+}
+
+function SortControl({ order, onChange }: SortSelection) {
     return (
-        <li className={base.row}>
-            <span className={base.rowImage}>
+        <label className={styles.sortField}>
+            <span className={styles.sortLabel}>Sort by</span>
+            <select value={order} onChange={(event) => onChange(event.target.value as SortOrder)}>
+                <option value="original">Original order</option>
+                {Object.entries(SORT_OPTIONS).flatMap(([key, { label, ascending, descending }]) => [
+                    <option key={`${key}-ascending`} value={`${key}-ascending`}>{label} · {ascending}</option>,
+                    <option key={`${key}-descending`} value={`${key}-descending`}>{label} · {descending}</option>,
+                ])}
+            </select>
+        </label>
+    );
+}
+
+function BookingMetrics({ effortHrs, distanceKm }: BookingMetricsData) {
+    const duration = bookingMetric(effortHrs);
+    const distance = bookingMetric(distanceKm);
+    return (
+        <div className={styles.bookingMetrics}>
+            <span>Helper duration <strong>{duration === null ? "unavailable" : `${duration} h`}</strong></span>
+            <span>Trip distance <strong>{distance === null ? "unavailable" : `${distance} km`}</strong></span>
+        </div>
+    );
+}
+
+function Row({ booking }: { booking: BookingRow }) {
+    const status = statusOf(booking.approvalStatus, booking.jobStatus);
+    const action = booking.approvalStatus === "pending_approval" ? "Review" : "View";
+    const hasAppointmentTime = Number.isFinite(Date.parse(booking.dateTime));
+
+    return (
+        <li className={`${base.row} ${styles.bookingRow}`}>
+            <span className={`${base.rowImage} ${styles.bookingImage}`}>
                 <Image src={serviceImage(booking.serviceType)} alt="" fill sizes="104px"/>
             </span>
             <div className={base.rowMain}>
@@ -64,45 +128,52 @@ function Row({ booking, action }: { booking: BookingRow; action: string }) {
                 <span className={base.rowFor}>
                     {booking.destination} · {booking.helperName ? `Helper: ${booking.helperName}` : "No helper assigned"}
                 </span>
-                <span className={base.rowWhen}><CalendarIcon size={14}/> {formatWhen(booking.dateTime)}</span>
+                <span className={`${base.rowWhen} ${styles.bookingTime}`}>
+                    <CalendarIcon size={14}/>
+                    {hasAppointmentTime ? <time dateTime={booking.dateTime}>{formatWhen(booking.dateTime)}</time> : <span>Appointment time unavailable</span>}
+                </span>
+                <BookingMetrics effortHrs={booking.effortHrs} distanceKm={booking.distanceKm}/>
             </div>
-            <div className={base.rowSide}>
+            <div className={`${base.rowSide} ${styles.bookingSide}`}>
                 <strong>{formatMoney(booking.quoteAmount, booking.currency)}</strong>
-                <Link href={bookingHref(booking.bookingId)} className={base.btnSmall}>{action}</Link>
+                <Link href={bookingHref(booking.bookingId)} className={base.btnSmall} aria-label={`${action} booking ${booking.bookingId}`}>{action}</Link>
             </div>
         </li>
     );
 }
 
 function BookingSection({
-    id,
-    title,
     rows,
     query,
     empty,
-    action = "View",
+    error,
+    sort,
 }: {
-    id: string;
-    title: string;
-    // Undefined while loading
     rows: BookingRow[] | undefined;
     query: string;
     empty: string;
-    action?: string;
+    error?: string;
+    sort?: SortSelection;
 }) {
     const [shown, setShown] = useState(PAGE_SIZE);
     const found = (rows ?? []).filter((b) => matchesRow(query, b));
+    const ordered = sortRows(found, sort?.order);
+    if (!rows && error) return null;
+
     return (
-        <section className={base.card} id={id} aria-labelledby={`${id}-heading`}>
-            <div className={base.cardHead}>
-                <h2 id={`${id}-heading`} className={base.cardTitle}>{title}</h2>
-                {rows && <span className={base.count}>{found.length}</span>}
-            </div>
-            {!rows && <p className={base.muted}>Loading…</p>}
-            {rows && found.length === 0 && <p className={base.muted}>{query ? "Nothing matches your search." : empty}</p>}
+        <div className={base.card}>
+            {rows && (
+                <div className={styles.listToolbar}>
+                    <p className={base.muted} role="status">
+                        {found.length ? `${found.length} ${query ? "matching " : ""}${found.length === 1 ? "booking" : "bookings"}` : query ? "No bookings match your search." : empty}
+                    </p>
+                    {sort && <SortControl {...sort}/>}
+                </div>
+            )}
+            {!rows && !error && <p className={base.muted} role="status">Loading bookings…</p>}
             {found.length > 0 && (
                 <ul className={base.rows}>
-                    {found.slice(0, shown).map((b) => <Row key={b.bookingId} booking={b} action={action}/>)}
+                    {ordered.slice(0, shown).map((b) => <Row key={b.bookingId} booking={b}/>)}
                 </ul>
             )}
             {found.length > PAGE_SIZE && (
@@ -110,7 +181,7 @@ function BookingSection({
                     {shown < found.length ? `View more (${found.length - shown})` : "Show less"}
                 </button>
             )}
-        </section>
+        </div>
     );
 }
 
@@ -216,27 +287,47 @@ function AlertItem({
 
 function ExtraBills({
     bills,
+    bookingSummaries,
     query,
+    error,
+    showHeading,
+    sort,
     busy,
     run,
 }: {
     bills: ExtraBill[] | undefined;
+    bookingSummaries?: BookingRow[];
     query: string;
+    error?: string;
+    showHeading: boolean;
+    sort?: SortSelection;
     busy: boolean;
     run: ReturnType<typeof useAdminAction>["run"];
 }) {
     const found = (bills ?? []).filter((b) => matches(query, b.bookingId, serviceTitle(b.serviceType), b.destination, b.customerName, b.helperName));
+    if (!bills && error) return null;
+
+    const summaries = new Map(bookingSummaries?.map((row) => [row.bookingId, row]));
+    const ordered = sortRows(found.map((bill) => {
+        const booking = summaries.get(bill.bookingId);
+        return { ...bill, effortHrs: booking?.effortHrs, distanceKm: booking?.distanceKm };
+    }), sort?.order);
+
     return (
-        <section className={base.card} id="extra-bills" aria-labelledby="extra-bills-heading">
-            <div className={base.cardHead}>
-                <h2 id="extra-bills-heading" className={base.cardTitle}>Extra bills</h2>
-                {bills && <span className={base.count}>{found.length}</span>}
-            </div>
-            {!bills && <p className={base.muted}>Loading…</p>}
-            {bills && found.length === 0 && <p className={base.muted}>{query ? "Nothing matches your search." : "No unpaid extra bills."}</p>}
+        <div className={base.card}>
+            {showHeading && <h3 className={base.cardTitle}>Extra bills</h3>}
+            {!bills && !error && <p className={base.muted} role="status">Loading extra bills…</p>}
+            {bills && (
+                <div className={styles.listToolbar}>
+                    <p className={base.muted} role="status">
+                        {found.length ? `${found.length} ${query ? "matching " : ""}${found.length === 1 ? "extra bill" : "extra bills"}` : query ? "No extra bills match your search." : "No unpaid extra bills."}
+                    </p>
+                    {sort && <SortControl {...sort}/>}
+                </div>
+            )}
             {found.length > 0 && (
                 <ul className={base.rows}>
-                    {found.map((b) => (
+                    {ordered.map((b) => (
                         <li key={b.bookingId} className={styles.bill}>
                             <div className={base.rowMain}>
                                 <h3 className={base.rowTitle}>{serviceTitle(b.serviceType)} <Pill tone="red">Unpaid</Pill></h3>
@@ -248,10 +339,11 @@ function ExtraBills({
                                     <CalendarIcon size={14}/> {formatWhen(b.dateTime)}
                                     {b.overrunHrs ? ` · ${Number(b.overrunHrs)} h extra` : ""}
                                 </span>
+                                {sort && <BookingMetrics effortHrs={b.effortHrs} distanceKm={b.distanceKm}/>}
                             </div>
                             <div className={styles.actions}>
                                 <strong>{formatMoney(b.overrunAmount, b.currency)}</strong>
-                                <Link href={bookingHref(b.bookingId)} className={base.btnSmall}>View</Link>
+                                <Link href={bookingHref(b.bookingId)} className={base.btnSmall} aria-label={`View booking ${b.bookingId}`}>View</Link>
                                 <ConfirmButton
                                     label="Waive"
                                     question="Waive this bill?"
@@ -263,15 +355,59 @@ function ExtraBills({
                     ))}
                 </ul>
             )}
-        </section>
+        </div>
     );
 }
+
+const TABS = [
+    { id: "overview", label: "Dashboard" },
+    { id: "to-approve", label: "To be approved" },
+    { id: "awaiting", label: "Awaiting customer" },
+    { id: "approved", label: "Approved" },
+    { id: "extra-bills", label: "Extra bills" },
+    { id: "cancelled", label: "Cancelled" },
+] as const;
+
+type TabId = (typeof TABS)[number]["id"];
+type SortableTabId = Exclude<TabId, "overview">;
+
+const BOOKING_QUEUES = {
+    "to-approve": { field: "to_be_approved", empty: "No requests are waiting for approval." },
+    awaiting: { field: "awaiting_customer", empty: "No bookings are waiting on a customer." },
+    approved: { field: "approved", empty: "No confirmed bookings." },
+    cancelled: { field: "cancelled", empty: "No cancelled bookings." },
+} as const;
+
+function subscribeToHash(onChange: () => void) {
+    window.addEventListener("hashchange", onChange);
+    return () => window.removeEventListener("hashchange", onChange);
+}
+
+const getHash = () => window.location.hash.slice(1);
+const getServerHash = () => "";
 
 export default function AdminDashboard({ adminName }: { adminName: string }) {
     const dashboard = useAdminData<DashboardData>("/dashboard", DASHBOARD_POLL_MS);
     const alerts = useAdminData<{ alerts: AdminAlert[] }>("/alerts", ALERT_POLL_MS);
     const bills = useAdminData<{ extraBills: ExtraBill[] }>("/extra-bills", DASHBOARD_POLL_MS);
     const [query, setQuery] = useState("");
+    const [sortOrders, setSortOrders] = useState<Partial<Record<SortableTabId, SortOrder>>>({});
+    const hash = useSyncExternalStore(subscribeToHash, getHash, getServerHash);
+    const active = TABS.find((tab) => tab.id === hash) ?? TABS[0];
+    const tab = active.id;
+    const sort: SortSelection | undefined = tab === "overview" ? undefined : {
+        order: sortOrders[tab] ?? (tab === "to-approve" ? "appointment-ascending" : "original"),
+        onChange: (order) => setSortOrders((current) => ({ ...current, [tab]: order })),
+    };
+    const sectionHeader = useRef<HTMLElement>(null);
+    const alertsHeading = useRef<HTMLHeadingElement>(null);
+    const searchInput = useRef<HTMLInputElement>(null);
+    const search = query.trim();
+
+    useEffect(() => {
+        if (hash === "alerts") alertsHeading.current?.focus();
+        else if (hash && hash === tab) sectionHeader.current?.focus();
+    }, [hash, tab]);
 
     // An action can change any of the three
     const reloadAll = () => {
@@ -283,69 +419,134 @@ export default function AdminDashboard({ adminName }: { adminName: string }) {
 
     const data = dashboard.data;
     const openAlerts = alerts.data?.alerts;
-    const loadError = dashboard.error ?? alerts.error ?? bills.error;
-
-    const stats = [
-        { href: "#alerts", label: "Open alerts", value: openAlerts?.length ?? data?.open_alert_count },
-        { href: "#to-approve", label: "To be approved", value: data?.to_be_approved.length },
-        { href: "#awaiting", label: "Awaiting customer", value: data?.awaiting_customer.length },
-        { href: "#approved", label: "Approved", value: data?.approved.length },
-        { href: "#extra-bills", label: "Extra bills", value: bills.data?.extraBills.length },
-        { href: "#cancelled", label: "Cancelled", value: data?.cancelled.length },
+    const alertCount = openAlerts?.length ?? data?.open_alert_count;
+    const extraBills = bills.data?.extraBills;
+    const queue = tab !== "overview" && tab !== "extra-bills" ? BOOKING_QUEUES[tab] : undefined;
+    const showAllResults = tab === "overview" && Boolean(search);
+    const refreshing = dashboard.refreshing || alerts.refreshing || bills.refreshing;
+    const allBookings = showAllResults && data ? Object.values(BOOKING_QUEUES).flatMap(({ field }) => data[field]) : undefined;
+    const loadErrors = [
+        { source: "Bookings", message: (queue || showAllResults || (tab === "extra-bills" && !data)) && dashboard.error },
+        { source: "Alerts", message: tab === "overview" && alerts.error },
+        { source: "Extra bills", message: (tab === "extra-bills" || showAllResults) && bills.error },
     ];
+
+    const counts: Record<TabId, number | undefined> = {
+        "to-approve": data?.to_be_approved.length,
+        awaiting: data?.awaiting_customer.length,
+        approved: data?.approved.length,
+        "extra-bills": extraBills?.length ?? data?.extra_bills.length,
+        cancelled: data?.cancelled.length,
+        overview: undefined,
+    };
 
     return (
         <AdminShell
-            alertCount={openAlerts?.length}
-            search={
-                <label className={base.search}>
-                    <SearchIcon size={16}/>
-                    <span className={base.srOnly}>Search bookings</span>
-                    <input type="search" placeholder="Search by customer, helper, place or ref…" value={query} onChange={(e) => setQuery(e.target.value)}/>
-                </label>
+            adminName={adminName}
+            alertCount={alertCount}
+            tabs={
+                <nav className={styles.tabs} aria-label="Admin sections">
+                    {TABS.map((t) => (
+                        <a
+                            key={t.id}
+                            href={`#${t.id}`}
+                            className={`${styles.tab} ${tab === t.id ? styles.tabActive : ""}`}
+                            aria-current={tab === t.id ? "location" : undefined}
+                        >
+                            {t.label}
+                            {counts[t.id] !== undefined && <span className={styles.tabCount}>{counts[t.id]}</span>}
+                        </a>
+                    ))}
+                    {/* Helper management is its own page, not a section of this one */}
+                    <Link href="/admin/helpers" className={styles.tab}>Helpers</Link>
+                </nav>
             }
         >
-            <section className={base.greeting}>
-                <div>
-                    <h1>Dashboard</h1>
-                    <p>Signed in as {adminName}. Times are in India time.</p>
+            <section
+                ref={sectionHeader}
+                id={tab}
+                tabIndex={-1}
+                aria-labelledby="admin-section-heading"
+                className={`${base.greeting} ${styles.dashboardHeading}`}
+            >
+                <h1 id="admin-section-heading" className={tab === "overview" ? undefined : base.srOnly}>{active.label}</h1>
+                <div className={styles.dashboardTools}>
+                    <div className={styles.search} role="search" aria-label={tab === "overview" ? "All booking queues" : active.label}>
+                        <label htmlFor="admin-booking-search" className={base.srOnly}>
+                            {tab === "overview" ? "Search all bookings" : tab === "extra-bills" ? "Search extra bills" : "Search this queue"}
+                        </label>
+                        <div className={styles.searchField}>
+                            <SearchIcon size={16}/>
+                            <input
+                                id="admin-booking-search"
+                                ref={searchInput}
+                                type="search"
+                                placeholder="Name, place or reference"
+                                value={query}
+                                onChange={(event) => setQuery(event.target.value)}
+                            />
+                            {query && (
+                                <button type="button" onClick={() => { setQuery(""); searchInput.current?.focus(); }} aria-label="Clear search">Clear</button>
+                            )}
+                        </div>
+                    </div>
+                    <button type="button" className={base.btnOutline} aria-disabled={refreshing} onClick={() => { if (!refreshing) reloadAll(); }}>
+                        {refreshing ? "Refreshing…" : "Refresh"}
+                    </button>
                 </div>
-                <button type="button" className={base.btnOutline} onClick={reloadAll}>Refresh</button>
             </section>
 
-            <ul className={styles.stats}>
-                {stats.map((s) => (
-                    <li key={s.href}>
-                        <a href={s.href} className={styles.stat}>
-                            <strong>{s.value ?? "–"}</strong>
-                            <span>{s.label}</span>
-                        </a>
-                    </li>
-                ))}
-            </ul>
-
-            {loadError && <p className={`${styles.notice} ${styles.noticeBad}`} role="alert">{loadError}</p>}
+            {loadErrors.map(({ source, message }) => message && (
+                <p key={source} className={`${styles.notice} ${styles.noticeBad}`} role="alert">{source} could not be refreshed. {message}</p>
+            ))}
             <NoticeBar notice={notice}/>
 
-            <section className={base.card} id="alerts" aria-labelledby="alerts-heading">
-                <div className={base.cardHead}>
-                    <h2 id="alerts-heading" className={base.cardTitle}>Alerts</h2>
-                    {openAlerts && <span className={base.count}>{openAlerts.length} open</span>}
-                </div>
-                {!openAlerts && <p className={base.muted}>Loading…</p>}
-                {openAlerts?.length === 0 && <p className={base.muted}>No open alerts.</p>}
-                {openAlerts && openAlerts.length > 0 && (
-                    <ul className={styles.alertList}>
-                        {openAlerts.map((a) => <AlertItem key={a.alertId} alert={a} busy={busy} run={run}/>)}
-                    </ul>
-                )}
-            </section>
+            {showAllResults && (
+                <section className={styles.searchResults} aria-labelledby="admin-results-heading">
+                    <h2 id="admin-results-heading" className={base.cardTitle}>Search results</h2>
+                    <BookingSection rows={allBookings} query={search} empty="No bookings." error={dashboard.error}/>
+                    <ExtraBills bills={extraBills} query={search} error={bills.error} showHeading busy={busy} run={run}/>
+                </section>
+            )}
 
-            <BookingSection id="to-approve" title="To be approved" rows={data?.to_be_approved} query={query} empty="No requests are waiting." action="Review"/>
-            <BookingSection id="awaiting" title="Awaiting customer" rows={data?.awaiting_customer} query={query} empty="Nothing is waiting on a customer."/>
-            <BookingSection id="approved" title="Approved" rows={data?.approved} query={query} empty="No confirmed bookings."/>
-            <ExtraBills bills={bills.data?.extraBills} query={query} busy={busy} run={run}/>
-            <BookingSection id="cancelled" title="Cancelled" rows={data?.cancelled} query={query} empty="No cancelled bookings."/>
+            {tab === "overview" && (
+                <section className={base.card} aria-labelledby="alerts">
+                    <div className={base.cardHead}>
+                        <h2 id="alerts" ref={alertsHeading} tabIndex={-1} className={`${base.cardTitle} ${styles.anchorHeading}`}>Open alerts</h2>
+                        {openAlerts && <span className={base.count}>{openAlerts.length}</span>}
+                    </div>
+                    {!openAlerts && !alerts.error && <p className={base.muted} role="status">Loading alerts…</p>}
+                    {openAlerts?.length === 0 && <p className={base.muted}>No open alerts.</p>}
+                    {openAlerts && openAlerts.length > 0 && (
+                        <ul className={styles.alertList}>
+                            {openAlerts.map((a) => <AlertItem key={a.alertId} alert={a} busy={busy} run={run}/>)}
+                        </ul>
+                    )}
+                </section>
+            )}
+
+            {queue && (
+                <BookingSection
+                    key={tab}
+                    rows={data?.[queue.field]}
+                    query={search}
+                    empty={queue.empty}
+                    error={dashboard.error}
+                    sort={sort}
+                />
+            )}
+            {tab === "extra-bills" && (
+                <ExtraBills
+                    bills={extraBills}
+                    bookingSummaries={data?.extra_bills}
+                    query={search}
+                    error={bills.error}
+                    showHeading={false}
+                    sort={sort}
+                    busy={busy}
+                    run={run}
+                />
+            )}
         </AdminShell>
     );
 }
