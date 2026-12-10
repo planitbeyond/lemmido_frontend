@@ -75,6 +75,8 @@ const CLOSED = ["denied", "declined", "expired", "cancelled"];
 // What the customer should know about a booking, and how loudly
 function statusOf(b: Booking): { label: string; tone: Tone } {
     switch (b.approvalStatus) {
+        case "awaiting_payment":
+            return { label: "Payment pending", tone: "red" };
         case "pending_approval":
             return { label: "Awaiting approval", tone: "amber" };
         case "quoted":
@@ -397,8 +399,8 @@ export default function Dashboard() {
     const [featured, ...moreUpcoming] = upcoming.slice(0, upcomingShown);
     const history = past.slice(0, historyShown);
 
-    // Bookings waiting on the customer: a quote to accept
-    const needsAction = bookings.filter((b) => b.approvalStatus === "quoted");
+    // Bookings waiting on the customer: a quote to accept, or a booking to pay for
+    const needsAction = bookings.filter((b) => b.approvalStatus === "quoted" || b.approvalStatus === "awaiting_payment");
 
     const signOut = () => authClient.signOut({ fetchOptions: { onSuccess: () => router.push("/") } });
 

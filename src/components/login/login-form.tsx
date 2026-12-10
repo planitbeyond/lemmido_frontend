@@ -12,6 +12,8 @@ const PORTAL_TEXT: Record<Portal, { title: string; lead: string }> = {
     helper: { title: "Helper Log In", lead: "Sign in to see your jobs" },
 };
 
+const HELPER_LOGIN_ERROR = "Incorrect details. Please contact admin.";
+
 const NEW_PASSWORD_TEXT = {
     title: "Set Your Password",
     lead: "You signed in with a temporary password. Choose your own to finish logging in.",
@@ -58,7 +60,9 @@ export default function LoginForm({ portal }: { portal?: Portal } = {}) {
         setEmail(typed);
         setError(null);
         setBusy(true);
-        await finish(await startLogIn(typed, String(data.get("password") ?? ""), portal));
+        const outcome = await startLogIn(typed, String(data.get("password") ?? ""), portal);
+        // Helpers can't sign up or fix their own account, so any failed sign-in sends them to an admin
+        await finish(portal === "helper" && "error" in outcome ? { error: HELPER_LOGIN_ERROR } : outcome);
     }
 
     async function handleNewPassword(event: React.FormEvent<HTMLFormElement>) {

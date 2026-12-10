@@ -2,37 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { formatMoney } from "../../lib/currency";
-import { formatWhen, serviceLabel, staffApi, statusLabel } from "./staff-api";
+import BookingView, { type ViewBooking } from "../dashboard/booking-view";
+import { staffApi } from "./staff-api";
 import styles from "./staff.module.css";
 
-// GET /admin/bookings/:id (the fields this page shows)
+// GET /admin/bookings/:id (the fields this page uses)
 type Detail = {
-    booking: {
-        bookingId: string;
-        serviceType: string;
-        description: string | null;
-        pickup: string | null;
-        destination: string;
-        dateTime: string;
-        endsAt: string;
-        serviceHrs: string | null;
-        jobStatus: string;
-        // The helper's current step in words, and every step with when it was marked
-        stageLabel: string | null;
-        stages: { key: string; label: string; at: string | null }[];
-        approvalMode: string;
-        approvalStatus: string;
-        quoteAmount: number | null;
-        currency: string;
-        confirmBy: string;
-        payBy: string | null;
-        paymentStatus: string;
-        overrunAmount: number | null;
-        overrunStatus: string;
-        denialReason: string | null;
-        cancellationReason: string | null;
-    };
+    booking: ViewBooking & { currency: string; overrunStatus: string };
     customer: { name: string | null; email: string | null; phoneNumber: string | null } | null;
     helper: { id: string; name: string | null; phoneNumber: string | null } | null;
 };
@@ -44,19 +20,23 @@ const OPEN = ["pending_approval", "quoted", "accepted", "confirmed"];
 export default function AdminBooking({ bookingId }: { bookingId: string }) {
     const [detail, setDetail] = useState<Detail | null>(null);
     const [helpers, setHelpers] = useState<Helper[] | null>(null);
+    // Lets the map show the helper's live location, like the customer sees it
+    const [trackingToken, setTrackingToken] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
 
     const load = useCallback(async () => {
         const id = encodeURIComponent(bookingId);
-        const [d, h] = await Promise.all([
+        const [d, h, t] = await Promise.all([
             staffApi<Detail>(`/admin/bookings/${id}`),
             staffApi<{ helpers: Helper[] }>(`/admin/bookings/${id}/available-helpers`),
+            staffApi<{ tracking: { token: string } | null }>(`/admin/tracking/${id}`),
         ]);
         if (d.error) return setError(d.error);
         setDetail(d.data!);
         setHelpers(h.data?.helpers ?? []);
+        setTrackingToken(t.data?.tracking?.token ?? null);
     }, [bookingId]);
 
     useEffect(() => {
@@ -89,136 +69,94 @@ export default function AdminBooking({ bookingId }: { bookingId: string }) {
     const isOpen = OPEN.includes(booking.approvalStatus);
     const helperOptions = (helpers ?? []).filter((h) => h.id !== helper?.id);
 
+    // The same page the customer sees (view only: the helper marks the job's steps), with
+    // the admin's own actions under it
     return (
-        <>
-            <Link href="/admin" className={styles.backLink}>← All bookings</Link>
-            <div className={styles.pageHead}>
-                <h1>{serviceLabel(booking.serviceType)} · {booking.bookingId}</h1>
-                <span className={styles.badge}>{statusLabel(booking.approvalStatus)}</span>
-            </div>
+        <BookingView
+            viewer="admin"
+            booking={booking}
+            helper={helper}
+            customer={customer}
+            trackingToken={trackingToken}
+            back={{ href: "/admin", label: "All bookings" }}
+        >
+            <div className={styles.main} style={{ width: "100%", padding: "24px 0 0" }}>
+                {error && <p role="alert" className={styles.error}>{error}</p>}
+                {notice && <p role="status" className={styles.notice}>{notice}</p>}
 
-            {error && <p role="alert" className={styles.error}>{error}</p>}
-            {notice && <p role="status" className={styles.notice}>{notice}</p>}
-
-            <div className={styles.grid2}>
-                <section className={styles.card}>
-                    <h2>Booking</h2>
-                    <dl className={styles.details}>
-                        <dt>When</dt><dd>{formatWhen(booking.dateTime)} – {formatWhen(booking.endsAt)}</dd>
-                        {booking.pickup && <><dt>Pickup</dt><dd>{booking.pickup}</dd></>}
-                        <dt>Destination</dt><dd>{booking.destination}</dd>
-                        {booking.serviceHrs && <><dt>Hours</dt><dd>{booking.serviceHrs}</dd></>}
-                        {booking.description && <><dt>Notes</dt><dd>{booking.description}</dd></>}
-                        <dt>Approval</dt><dd>{statusLabel(booking.approvalMode)} · confirm by {formatWhen(booking.confirmBy)}</dd>
-                        <dt>Quote</dt><dd>{booking.quoteAmount !== null ? formatMoney(booking.quoteAmount, booking.currency) : "Not quoted"}</dd>
-                        <dt>Payment</dt><dd>{statusLabel(booking.paymentStatus)}{booking.payBy && ` · pay by ${formatWhen(booking.payBy)}`}</dd>
-                        <dt>Job</dt>
-                        <dd>
-                            {statusLabel(booking.jobStatus)}
-                            {booking.stageLabel && booking.jobStatus !== "completed" && ` · ${booking.stageLabel}`}
-                        </dd>
-                        {booking.stages.some((st) => st.at) && (
-                            <>
-                                <dt>Steps</dt>
-                                <dd>
-                                    {booking.stages.filter((st) => st.at).map((st) => (
-                                        <div key={st.key}>{st.label} · {formatWhen(st.at!)}</div>
-                                    ))}
-                                </dd>
-                            </>
-                        )}
-                        {booking.overrunStatus !== "none" && (
-                            <><dt>Extra bill</dt><dd>{statusLabel(booking.overrunStatus)}{booking.overrunAmount !== null && ` · ${formatMoney(booking.overrunAmount, booking.currency)}`}</dd></>
-                        )}
-                        {booking.denialReason && <><dt>Denied</dt><dd>{booking.denialReason}</dd></>}
-                        {booking.cancellationReason && <><dt>Cancelled</dt><dd>{booking.cancellationReason}</dd></>}
-                    </dl>
-                </section>
-
-                <section className={styles.card}>
-                    <h2>People</h2>
-                    <dl className={styles.details}>
-                        <dt>Customer</dt><dd>{customer?.name ?? "—"}</dd>
-                        <dt>Email</dt><dd>{customer?.email ?? "—"}</dd>
-                        <dt>Phone</dt><dd>{customer?.phoneNumber ? <a className={styles.link} href={`tel:${customer.phoneNumber}`}>{customer.phoneNumber}</a> : "—"}</dd>
-                        <dt>Helper</dt><dd>{helper?.name ?? "Not assigned"}</dd>
-                        {helper?.phoneNumber && <><dt>Helper phone</dt><dd><a className={styles.link} href={`tel:${helper.phoneNumber}`}>{helper.phoneNumber}</a></dd></>}
-                    </dl>
-                </section>
-            </div>
-
-            {booking.approvalStatus === "pending_approval" && (
-                <div className={styles.grid2}>
-                    <section className={styles.card}>
-                        <h2>Approve with a quote</h2>
-                        <form
-                            className={styles.form}
-                            onSubmit={(e) => {
-                                e.preventDefault();
-                                const f = new FormData(e.currentTarget);
-                                const rate = String(f.get("overrun_rate") ?? "").trim();
-                                act("approve", {
-                                    quote_amount: Math.round(Number(f.get("quote")) * 100),
-                                    currency: booking.currency,
-                                    helper_id: String(f.get("helper_id")),
-                                    ...(rate ? { overrun_rate: Math.round(Number(rate) * 100) } : {}),
-                                }, "Approved and quoted.");
-                            }}
-                        >
-                            <label className={styles.field}>
-                                Quote ({booking.currency})
-                                <input name="quote" type="number" min="1" step="0.01" required/>
-                            </label>
-                            <HelperSelect helpers={helperOptions}/>
-                            <label className={styles.field}>
-                                Extra time per hour ({booking.currency}, only if the service has no hourly rate)
-                                <input name="overrun_rate" type="number" min="1" step="0.01"/>
-                            </label>
-                            <div className={styles.actions}>
-                                <button type="submit" className={styles.button} disabled={busy || helperOptions.length === 0}>Approve</button>
-                            </div>
-                        </form>
-                    </section>
-                    <ReasonForm title="Deny request" button="Deny" busy={busy} onSubmit={(reason) => act("deny", { denial_reason: reason }, "Request denied.")}/>
-                </div>
-            )}
-
-            {isOpen && booking.approvalStatus !== "pending_approval" && (
-                <div className={styles.grid2}>
-                    {booking.jobStatus !== "completed" && (
+                {booking.approvalStatus === "pending_approval" && (
+                    <div className={styles.grid2}>
                         <section className={styles.card}>
-                            <h2>{helper ? "Change helper" : "Assign helper"}</h2>
+                            <h2>Approve with a quote</h2>
                             <form
                                 className={styles.form}
                                 onSubmit={(e) => {
                                     e.preventDefault();
-                                    const helperId = String(new FormData(e.currentTarget).get("helper_id"));
-                                    act("change-helper", { helper_id: helperId }, "Helper changed.");
+                                    const f = new FormData(e.currentTarget);
+                                    const rate = String(f.get("overrun_rate") ?? "").trim();
+                                    act("approve", {
+                                        quote_amount: Math.round(Number(f.get("quote")) * 100),
+                                        currency: booking.currency,
+                                        helper_id: String(f.get("helper_id")),
+                                        ...(rate ? { overrun_rate: Math.round(Number(rate) * 100) } : {}),
+                                    }, "Approved and quoted.");
                                 }}
                             >
+                                <label className={styles.field}>
+                                    Quote ({booking.currency})
+                                    <input name="quote" type="number" min="1" step="0.01" required/>
+                                </label>
                                 <HelperSelect helpers={helperOptions}/>
+                                <label className={styles.field}>
+                                    Extra time per hour ({booking.currency}, only if the service has no hourly rate)
+                                    <input name="overrun_rate" type="number" min="1" step="0.01"/>
+                                </label>
                                 <div className={styles.actions}>
-                                    <button type="submit" className={styles.button} disabled={busy || helperOptions.length === 0}>Save</button>
+                                    <button type="submit" className={styles.button} disabled={busy || helperOptions.length === 0}>Approve</button>
                                 </div>
                             </form>
                         </section>
-                    )}
-                    <ReasonForm title="Cancel booking" button="Cancel booking" busy={busy} onSubmit={(reason) => act("cancel", { cancellation_reason: reason }, "Booking cancelled.")}/>
-                </div>
-            )}
-
-            {booking.overrunStatus === "due" && (
-                <section className={styles.card}>
-                    <h2>Extra bill</h2>
-                    <p className={styles.muted}>Waive it when the delay wasn&apos;t the customer&apos;s fault.</p>
-                    <div className={styles.actions}>
-                        <button type="button" className={styles.ghostButton} disabled={busy} onClick={() => act("waive-extra-bill", {}, "Extra bill waived.")}>
-                            Waive extra bill
-                        </button>
+                        <ReasonForm title="Deny request" button="Deny" busy={busy} onSubmit={(reason) => act("deny", { denial_reason: reason }, "Request denied.")}/>
                     </div>
-                </section>
-            )}
-        </>
+                )}
+
+                {isOpen && booking.approvalStatus !== "pending_approval" && (
+                    <div className={styles.grid2}>
+                        {booking.jobStatus !== "completed" && (
+                            <section className={styles.card}>
+                                <h2>{helper ? "Change helper" : "Assign helper"}</h2>
+                                <form
+                                    className={styles.form}
+                                    onSubmit={(e) => {
+                                        e.preventDefault();
+                                        const helperId = String(new FormData(e.currentTarget).get("helper_id"));
+                                        act("change-helper", { helper_id: helperId }, "Helper changed.");
+                                    }}
+                                >
+                                    <HelperSelect helpers={helperOptions}/>
+                                    <div className={styles.actions}>
+                                        <button type="submit" className={styles.button} disabled={busy || helperOptions.length === 0}>Save</button>
+                                    </div>
+                                </form>
+                            </section>
+                        )}
+                        <ReasonForm title="Cancel booking" button="Cancel booking" busy={busy} onSubmit={(reason) => act("cancel", { cancellation_reason: reason }, "Booking cancelled.")}/>
+                    </div>
+                )}
+
+                {booking.overrunStatus === "due" && (
+                    <section className={styles.card}>
+                        <h2>Extra bill</h2>
+                        <p className={styles.muted}>Waive it when the delay wasn&apos;t the customer&apos;s fault.</p>
+                        <div className={styles.actions}>
+                            <button type="button" className={styles.ghostButton} disabled={busy} onClick={() => act("waive-extra-bill", {}, "Extra bill waived.")}>
+                                Waive extra bill
+                            </button>
+                        </div>
+                    </section>
+                )}
+            </div>
+        </BookingView>
     );
 }
 

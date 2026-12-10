@@ -13,12 +13,17 @@ const STATUS_TEXT: Record<Status, string> = {
 };
 
 // Sends the helper's live location to the realtime service (apps/realtime), which
-// passes it on to the customer watching this helper on their booking
-export default function LocationSharer() {
+// passes it on to the customer watching this helper on their booking. `onLocation` gets
+// each position too (null once sharing stops), for the helper's own map.
+export default function LocationSharer({ onLocation }: { onLocation?: (live: { lat: number; lng: number; timestamp: number } | null) => void } = {}) {
     const [status, setStatus] = useState<Status>("idle");
     const [last, setLast] = useState<{ lat: number; lng: number } | null>(null);
 
     const wsRef = useRef<WebSocket | null>(null);
+    const onLocationRef = useRef(onLocation);
+    useEffect(() => {
+        onLocationRef.current = onLocation;
+    });
     const watchRef = useRef<number | null>(null);
 
     function stop() {
@@ -26,6 +31,7 @@ export default function LocationSharer() {
         watchRef.current = null;
         wsRef.current?.close();
         wsRef.current = null;
+        onLocationRef.current?.(null);
     }
 
     // Stops sharing when the helper leaves the page
@@ -47,9 +53,11 @@ export default function LocationSharer() {
             watchRef.current = navigator.geolocation.watchPosition(
                 (pos) => {
                     const { latitude: lat, longitude: lng } = pos.coords;
+                    const timestamp = Date.now();
                     setLast({ lat, lng });
+                    onLocationRef.current?.({ lat, lng, timestamp });
                     if (ws.readyState === WebSocket.OPEN) {
-                        ws.send(JSON.stringify({ type: "location", lat, lng, timestamp: Date.now() }));
+                        ws.send(JSON.stringify({ type: "location", lat, lng, timestamp }));
                     }
                 },
                 () => setStatus("error"),

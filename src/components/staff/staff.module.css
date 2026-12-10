@@ -222,6 +222,115 @@
     overflow-wrap: anywhere;
 }
 
+/* Helper's job list: a calendar tile for the day, then the job */
+
+.jobRow {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 14px;
+    align-items: stretch;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: inherit;
+    text-decoration: none;
+    background: #fff;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.jobRow:hover {
+    border-color: var(--brand);
+    box-shadow: 0 2px 10px rgba(135, 46, 124, 0.08);
+}
+
+.dateTile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    padding: 8px 4px;
+    border-radius: 8px;
+    background: var(--brand-soft);
+    color: var(--brand-dark);
+    text-align: center;
+    line-height: 1.1;
+}
+
+.dateMonth {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.dateDay {
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.dateWeekday {
+    font-size: 12px;
+    color: var(--body);
+}
+
+.dateWhen {
+    margin-top: 6px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: #fff;
+    color: var(--body);
+    font-size: 10px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.dateWhenSoon {
+    background: var(--brand);
+    color: #fff;
+}
+
+.jobBody {
+    display: grid;
+    align-content: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.jobHead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 4px 12px;
+}
+
+.jobTimes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    font-size: 14px;
+}
+
+.jobTime {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--body);
+}
+
+.jobTime strong {
+    color: var(--ink);
+    font-size: 15px;
+}
+
+.jobTimeSoft {
+    color: var(--muted);
+    font-size: 13px;
+}
+
 .badge {
     align-self: start;
     padding: 2px 8px;
