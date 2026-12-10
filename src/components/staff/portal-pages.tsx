@@ -20,7 +20,11 @@ export function PortalLayout({ portal, children }: { portal: Portal; children: R
 
 async function PortalGate({ portal, children }: { portal: Portal; children: React.ReactNode }) {
     const user = await requirePortal(portal);
-    return <StaffShell portal={portal} userName={user.name || user.email}>{children}</StaffShell>;
+    return (
+        <StaffShell portal={portal} userName={user.name || user.email} customerAccount={user.customerAccount === true}>
+            {children}
+        </StaffShell>
+    );
 }
 
 // The portal's login page: the shared login card, staff-only

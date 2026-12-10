@@ -8,22 +8,22 @@ import { AuthCard, Field, logIn, postJson, safeCallback } from "./auth-shared";
 import styles from "./auth.module.css";
 import CodeInput from "./code-input";
 
-// Sign up with the same fields as Cognito's hosted sign-up (username, email,
-// password twice) plus the customer's full name, then the code Cognito emails, then straight in: the account is
-// logged in with the password just chosen.
+// Sign up with a full name, email and password (twice), then the code Cognito emails,
+// then straight in: the account is logged in with the email and password just chosen.
+// There's no username to pick: the server makes Cognito's, and people sign in by email.
 export default function SignupForm() {
     const router = useRouter();
     const callbackURL = safeCallback(useSearchParams().get("callbackURL"));
     const loginHref = `/login?callbackURL=${encodeURIComponent(callbackURL)}`;
-    // Kept between the two steps: the code is confirmed for this username, and the
-    // password logs the new account in
-    const [account, setAccount] = useState<{ name: string; username: string; password: string; sentTo: string } | null>(null);
+    // Kept between the two steps: the code is confirmed for the generated username,
+    // and the email and password log the new account in
+    const [account, setAccount] = useState<{ name: string; username: string; email: string; password: string; sentTo: string } | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
 
-    async function finish(name: string, username: string, password: string) {
-        const problem = await logIn(username, password);
+    async function finish(name: string, email: string, password: string) {
+        const problem = await logIn(email, password);
         if (problem) {
             // The account exists and is confirmed; only the automatic log in failed
             router.replace(`${loginHref}&created=1`);
@@ -40,7 +40,6 @@ export default function SignupForm() {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         const name = String(data.get("name") ?? "").trim();
-        const username = String(data.get("username") ?? "").trim();
         const email = String(data.get("email") ?? "").trim();
         const password = String(data.get("password") ?? "");
         if (password !== data.get("confirmPassword")) {
@@ -49,15 +48,21 @@ export default function SignupForm() {
         }
         setError(null);
         setBusy(true);
-        const result = await postJson<{ confirmed: boolean; sentTo: string }>("/api/signup", { name, username, email, password });
+        const result = await postJson<{ confirmed: boolean; sentTo: string; username: string; linked?: boolean }>("/api/signup", { name, email, password });
         if (result.error) {
             setError(result.error);
             setBusy(false);
             return;
         }
+        // A helper's login: their customer account was added and they're signed in
+        if (result.linked) {
+            router.replace(callbackURL);
+            router.refresh();
+            return;
+        }
         // A pool that confirms accounts by itself needs no code
-        if (result.confirmed) return finish(name, username, password);
-        setAccount({ name, username, password, sentTo: result.sentTo });
+        if (result.confirmed) return finish(name, email, password);
+        setAccount({ name, username: result.username, email, password, sentTo: result.sentTo });
         setBusy(false);
     }
 
@@ -74,7 +79,7 @@ export default function SignupForm() {
             setBusy(false);
             return;
         }
-        await finish(account.name, account.username, account.password);
+        await finish(account.name, account.email, account.password);
     }
 
     async function resend() {
@@ -109,8 +114,7 @@ export default function SignupForm() {
         <AuthCard title="Sign Up" lead="Create your account to book and track our services">
             <form className={styles.form} onSubmit={handleSignUp}>
                 <Field label="Full Name" name="name" type="text" autoComplete="name" placeholder="Enter your full name"/>
-                <Field label="Username" name="username" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="Enter your username"/>
-                <Field label="Email Address" name="email" type="email" autoComplete="email" placeholder="name@example.com"/>
+                <Field label="Email Address" name="email" type="email" autoComplete="username" placeholder="name@example.com"/>
                 <Field label="Password" name="password" type="password" autoComplete="new-password" placeholder="Enter your password"/>
                 <Field label="Confirm Password" name="confirmPassword" type="password" autoComplete="new-password" placeholder="Re-enter your password"/>
                 {error && <p role="alert" className={styles.error}>{error}</p>}
@@ -121,6 +125,9 @@ export default function SignupForm() {
             <p className={styles.switch}>
                 Already have an account?
                 <Link href={loginHref}>Log in</Link>
+            </p>
+            <p className={styles.switch}>
+                Lemmido helper? Sign up with your helper email and password to book as a customer too.
             </p>
         </AuthCard>
     );

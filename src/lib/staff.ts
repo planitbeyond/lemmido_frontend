@@ -1,9 +1,16 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "./auth";
-import { homeFor, isStaff, PORTAL_ROLE, type Portal } from "./roles";
+import { canBook, homeFor, PORTAL_ROLE, type Portal } from "./roles";
 
-type SessionUser = { id: string; name: string; email: string; role?: string | null; deactivatedAt?: Date | string | null };
+type SessionUser = {
+    id: string;
+    name: string;
+    email: string;
+    role?: string | null;
+    customerAccount?: boolean | null;
+    deactivatedAt?: Date | string | null;
+};
 
 // The signed-in user, or null
 export async function currentUser(): Promise<SessionUser | null> {
@@ -22,8 +29,9 @@ export async function requirePortal(portal: Portal): Promise<SessionUser> {
     return user;
 }
 
-// For customer-only pages: sends staff to their own portal
+// For customer pages: sends admins, and helpers without a customer account, to their
+// own portal. Helpers who signed up for a customer account are let through.
 export async function keepStaffOut() {
     const user = await currentUser();
-    if (user && isStaff(user.role)) redirect(homeFor(user.role));
+    if (user && !canBook(user)) redirect(homeFor(user.role));
 }

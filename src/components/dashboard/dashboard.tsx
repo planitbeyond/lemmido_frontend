@@ -17,6 +17,7 @@ import {
     PersonIcon,
     PhoneIcon,
     SearchIcon,
+    ShieldIcon,
 } from "./dashboard-icons";
 import styles from "./dashboard.module.css";
 
@@ -38,6 +39,8 @@ type Booking = {
     payBy: string | null;
     paymentStatus: string;
     jobStatus: string;
+    // The helper's current step in words, e.g. "Driver has arrived" (null before the first)
+    stageLabel: string | null;
     helperAssigned: boolean;
     description: string | null;
     helperName: string | null;
@@ -72,6 +75,8 @@ const CLOSED = ["denied", "declined", "expired", "cancelled"];
 // What the customer should know about a booking, and how loudly
 function statusOf(b: Booking): { label: string; tone: Tone } {
     switch (b.approvalStatus) {
+        case "awaiting_payment":
+            return { label: "Payment pending", tone: "red" };
         case "pending_approval":
             return { label: "Awaiting approval", tone: "amber" };
         case "quoted":
@@ -80,7 +85,8 @@ function statusOf(b: Booking): { label: string; tone: Tone } {
             return { label: "Quote accepted", tone: "amber" };
         case "confirmed":
             if (b.jobStatus === "completed") return { label: "Completed", tone: "grey" };
-            if (b.jobStatus === "in_progress" || b.jobStatus === "running_over") return { label: "In progress", tone: "green" };
+            if (b.jobStatus === "running_over") return { label: "Running over time", tone: "green" };
+            if (b.jobStatus === "in_progress") return { label: b.stageLabel ?? "In progress", tone: "green" };
             return { label: "Confirmed", tone: "green" };
         case "denied":
             return { label: "Not accepted", tone: "grey" };
@@ -393,8 +399,8 @@ export default function Dashboard() {
     const [featured, ...moreUpcoming] = upcoming.slice(0, upcomingShown);
     const history = past.slice(0, historyShown);
 
-    // Bookings waiting on the customer: a quote to accept
-    const needsAction = bookings.filter((b) => b.approvalStatus === "quoted");
+    // Bookings waiting on the customer: a quote to accept, or a booking to pay for
+    const needsAction = bookings.filter((b) => b.approvalStatus === "quoted" || b.approvalStatus === "awaiting_payment");
 
     const signOut = () => authClient.signOut({ fetchOptions: { onSuccess: () => router.push("/") } });
 
@@ -412,6 +418,14 @@ export default function Dashboard() {
                             </a>
                         </li>
                     ))}
+                    {/* A helper booking as a customer can go back to their helper portal */}
+                    {session.user.role === "employee" && (
+                        <li>
+                            <Link href="/helper" className={styles.navItem} aria-label="Helper dashboard" title="Helper dashboard">
+                                <ShieldIcon size={18}/>
+                            </Link>
+                        </li>
+                    )}
                 </ul>
                 <button type="button" className={styles.navItem} onClick={signOut} aria-label="Sign out" title="Sign out">
                     <LogoutIcon size={18}/>

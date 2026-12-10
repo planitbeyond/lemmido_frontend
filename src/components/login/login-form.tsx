@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AuthCard, Field, logIn, openHostedPage, safeCallback } from "./auth-shared";
+import { AuthCard, Field, openHostedPage, safeCallback, setNewPassword, startLogIn, type NewPasswordChallenge } from "./auth-shared";
 import type { Portal } from "../../lib/roles";
 import styles from "./auth.module.css";
 
@@ -12,9 +12,17 @@ const PORTAL_TEXT: Record<Portal, { title: string; lead: string }> = {
     helper: { title: "Helper Log In", lead: "Sign in to see your jobs" },
 };
 
-// Username (or email) and password, checked by Cognito. An email works when the
-// user pool allows it as a sign-in alias.
+const HELPER_LOGIN_ERROR = "Incorrect details. Please contact admin.";
+
+const NEW_PASSWORD_TEXT = {
+    title: "Set Your Password",
+    lead: "You signed in with a temporary password. Choose your own to finish logging in.",
+};
+
+// Email and password, checked by Cognito (the pool has email as a sign-in alias).
 // With `portal` it's a staff login: only that role gets in, and there's no sign up.
+// Someone signing in with the temporary password from an invite (a helper an admin
+// added) is asked for their own password before going in.
 export default function LoginForm({ portal }: { portal?: Portal } = {}) {
     const router = useRouter();
     const params = useSearchParams();
@@ -26,15 +34,18 @@ export default function LoginForm({ portal }: { portal?: Portal } = {}) {
     const created = params.get("created") === "1";
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const [challenge, setChallenge] = useState<NewPasswordChallenge | null>(null);
+    // The email they typed, so a password manager saves the new password under it
+    const [email, setEmail] = useState("");
 
-    async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        setError(null);
-        setBusy(true);
-        const problem = await logIn(String(data.get("username") ?? "").trim(), String(data.get("password") ?? ""), portal);
-        if (problem) {
-            setError(problem);
+    async function finish(outcome: Awaited<ReturnType<typeof startLogIn>>) {
+        if ("error" in outcome) {
+            setError(outcome.error);
+            setBusy(false);
+            return;
+        }
+        if ("challenge" in outcome) {
+            setChallenge(outcome.challenge);
             setBusy(false);
             return;
         }
@@ -42,11 +53,57 @@ export default function LoginForm({ portal }: { portal?: Portal } = {}) {
         router.refresh();
     }
 
+    async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        const typed = String(data.get("email") ?? "").trim();
+        setEmail(typed);
+        setError(null);
+        setBusy(true);
+        const outcome = await startLogIn(typed, String(data.get("password") ?? ""), portal);
+        // Helpers can't sign up or fix their own account, so any failed sign-in sends them to an admin
+        await finish(portal === "helper" && "error" in outcome ? { error: HELPER_LOGIN_ERROR } : outcome);
+    }
+
+    async function handleNewPassword(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (!challenge) return;
+        const data = new FormData(event.currentTarget);
+        const password = String(data.get("newPassword") ?? "");
+        if (password !== String(data.get("confirmPassword") ?? "")) {
+            setError("The two passwords don't match.");
+            return;
+        }
+        setError(null);
+        setBusy(true);
+        const outcome = await setNewPassword(challenge, password, portal);
+        // The challenge only lasts a few minutes; after that they start again
+        if ("error" in outcome && /too long/i.test(outcome.error)) setChallenge(null);
+        await finish(outcome);
+    }
+
+    if (challenge) {
+        return (
+            <AuthCard {...NEW_PASSWORD_TEXT}>
+                <form className={styles.form} onSubmit={handleNewPassword}>
+                    {/* Lets password managers save the new password under their email */}
+                    <input type="hidden" name="email" autoComplete="username" value={email}/>
+                    <Field label="New password" name="newPassword" type="password" autoComplete="new-password" placeholder="Choose a password" autoFocus/>
+                    <Field label="Confirm new password" name="confirmPassword" type="password" autoComplete="new-password" placeholder="Type it again"/>
+                    {error && <p role="alert" className={styles.error}>{error}</p>}
+                    <button type="submit" className={styles.submit} disabled={busy}>
+                        {busy ? "Saving…" : "Set Password and Log In"}
+                    </button>
+                </form>
+            </AuthCard>
+        );
+    }
+
     return (
-        <AuthCard {...(portal ? PORTAL_TEXT[portal] : { title: "Log In", lead: "Enter your username or email and password below" })}>
+        <AuthCard {...(portal ? PORTAL_TEXT[portal] : { title: "Log In", lead: "Enter your email and password below" })}>
             <form className={styles.form} onSubmit={handleSubmit}>
                 {created && <p role="status" className={styles.notice}>Your account is ready. Please log in.</p>}
-                <Field label="Username or Email" name="username" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="Enter your username or email"/>
+                <Field label="Email Address" name="email" type="email" autoComplete="username" placeholder="name@example.com"/>
                 <Field label="Password" name="password" type="password" autoComplete="current-password" placeholder="Enter your password"/>
                 <button type="button" className={`${styles.linkButton} ${styles.forgot}`} onClick={() => openHostedPage("/forgotPassword", callbackURL)}>
                     Forgot your password?
