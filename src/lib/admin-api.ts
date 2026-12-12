@@ -12,6 +12,8 @@ export type BookingRow = {
     distanceKm?: string | null;
     approvalStatus: string;
     jobStatus: string;
+    needsReview?: boolean;
+    completedAt?: string | null;
     overrunStatus: string;
     quoteAmount: number | null;
     currency: string;
@@ -27,13 +29,14 @@ export type DashboardData = {
     to_be_approved: BookingRow[];
     awaiting_customer: BookingRow[];
     cancelled: BookingRow[];
+    closed_history?: BookingRow[];
     extra_bills: BookingRow[];
     open_alert_count: number;
 };
 
 export type AdminAlert = {
     alertId: string;
-    kind: "running_over" | "break_due" | "next_at_risk";
+    kind: "running_over" | "break_due" | "next_at_risk" | "job_not_started";
     message: string;
     createdAt: string;
     booking: {
@@ -65,15 +68,22 @@ export type BookingDetail = {
         serviceType: string;
         companionPurpose: string | null;
         vehicleSource: "ours" | "customer" | null;
+        airport: "cok" | "trv" | null;
+        airportDirection: "to_airport" | "from_airport" | null;
+        linkedBookingId: string | null;
         description: string | null;
         pickup: string | null;
         destination: string;
+        distanceKm?: string | null;
         dateTime: string;
         jobStartsAt: string;
         endsAt: string;
         serviceHrs: string | null;
         effortHrs: string;
         jobStatus: string;
+        jobStage?: string | null;
+        stageLabel?: string | null;
+        stages?: { key: string; label: string; at: string | null }[];
         expectedEndAt: string | null;
         completedAt: string | null;
         overrunRate: number;
