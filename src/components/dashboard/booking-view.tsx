@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { formatMoney } from "../../lib/currency";
+import { LOCATION_STALE_MS, useHelperLocation, type Live } from "../../lib/use-helper-location";
 import { ArrowLeft, Phone, WhatsApp } from "../landing/icons";
 import { WHATSAPP_URL } from "../landing/site-header";
 import { PhoneIcon } from "./dashboard-icons";
@@ -52,7 +53,7 @@ export type ViewBooking = {
 
 export type Person = { name: string | null; phoneNumber: string | null; email?: string | null };
 
-export type Live = { lat: number; lng: number; timestamp: number };
+export type { Live } from "../../lib/use-helper-location";
 
 type Props = {
     viewer: Viewer;
@@ -72,11 +73,6 @@ type Props = {
     // Under the page, e.g. the admin's approve / assign / cancel forms
     children?: ReactNode;
 };
-
-// A location older than this means the helper has stopped sharing
-const STALE_MS = 2 * 60 * 1000;
-// Wait before reconnecting to the live feed after it drops
-const RECONNECT_MS = 5000;
 
 const SERVICE_NAMES: Record<string, string> = {
     driver: "Driver",
@@ -117,41 +113,6 @@ function ago(ms: number) {
 
 function initials(name: string | null) {
     return (name ?? "?").split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("");
-}
-
-// The helper's live location from the realtime service, reconnecting if it drops
-function useHelperLocation(token: string | null | undefined) {
-    const [live, setLive] = useState<Live | null>(null);
-    const [connected, setConnected] = useState(false);
-    useEffect(() => {
-        if (!token) return;
-        let ws: WebSocket | null = null;
-        let retry: ReturnType<typeof setTimeout> | null = null;
-        let stopped = false;
-        const connect = () => {
-            ws = new WebSocket(`${process.env.NEXT_PUBLIC_REALTIME_URL}?token=${encodeURIComponent(token)}`);
-            ws.onopen = () => setConnected(true);
-            ws.onmessage = (event) => {
-                try {
-                    const msg = JSON.parse(String(event.data));
-                    if (msg.type === "location") setLive({ lat: msg.lat, lng: msg.lng, timestamp: msg.timestamp });
-                } catch {
-                    // Ignore anything that isn't a location
-                }
-            };
-            ws.onclose = () => {
-                setConnected(false);
-                if (!stopped) retry = setTimeout(connect, RECONNECT_MS);
-            };
-        };
-        connect();
-        return () => {
-            stopped = true;
-            if (retry) clearTimeout(retry);
-            ws?.close();
-        };
-    }, [token]);
-    return { live, connected };
 }
 
 // Ticks every few seconds, for "updated 12s ago"
@@ -372,7 +333,7 @@ export default function BookingView({
     const live = viewer === "helper" ? ownLocation ?? null : watched.live;
     const service = SERVICE_NAMES[b.serviceType] ?? b.serviceType;
     const role = b.serviceType === "driver" ? "driver" : "companion";
-    const liveFresh = live !== null && now !== null && now - live.timestamp < STALE_MS;
+    const liveFresh = live !== null && now !== null && now - live.timestamp < LOCATION_STALE_MS;
     const steps = timeline(b, helper !== null, viewer);
     const closed = closedText(b.approvalStatus, viewer);
     const showPrice = viewer !== "helper";

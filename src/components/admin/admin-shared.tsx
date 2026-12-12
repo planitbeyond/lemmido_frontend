@@ -267,10 +267,6 @@ export function formatWhen(iso: string) {
     return `${time} IST ${day.replace(/^(\w+) /, "$1, ")}`;
 }
 
-export function bookingHref(bookingId: string) {
-    return `/admin/bookings/${encodeURIComponent(bookingId)}`;
-}
-
 // ---------- Shell ----------
 
 export function AdminShell({

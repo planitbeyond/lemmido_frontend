@@ -4,12 +4,12 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { AdminAlert, BookingDetail, BookingRow, DashboardData, ExtraBill } from "../../lib/admin-api";
+import { ADMIN_TABS, bookingHref, getBookingOrigin, type AdminTabId } from "../../lib/admin-navigation";
 import { CalendarIcon, SearchIcon } from "../dashboard/dashboard-icons";
 import base from "../dashboard/dashboard.module.css";
 import styles from "./admin.module.css";
 import {
     AdminShell,
-    bookingHref,
     ConfirmButton,
     formatMoney,
     formatWhen,
@@ -30,9 +30,12 @@ const ALERT_POLL_MS = 30 * 1000;
 const DASHBOARD_POLL_MS = 60 * 1000;
 // Bookings shown per list before "View more"
 const PAGE_SIZE = 5;
+const HISTORY_STATUSES = ["completed", "cancelled", "denied", "declined", "expired"] as const;
+type HistoryStatus = "all" | (typeof HISTORY_STATUSES)[number];
 
 const ALERT_KINDS: Record<AdminAlert["kind"], string> = {
     next_at_risk: "Next appointment at risk",
+    job_not_started: "Scheduled job never started",
     running_over: "Running over",
     break_due: "Break due",
 };
@@ -43,7 +46,7 @@ function matches(query: string, ...values: (string | null)[]) {
 
 function matchesRow(query: string, b: BookingRow) {
     return matches(query, b.bookingId, serviceTitle(b.serviceType), b.destination, b.customerName, b.customerPhone, b.helperName,
-        statusOf(b.approvalStatus, b.jobStatus).label);
+        b.needsReview ? "Needs review Job never started" : statusOf(b.approvalStatus, b.jobStatus).label);
 }
 
 function bookingMetric(raw: string | null | undefined) {
@@ -107,7 +110,7 @@ function BookingMetrics({ effortHrs, distanceKm }: BookingMetricsData) {
     );
 }
 
-function Row({ booking }: { booking: BookingRow }) {
+function Row({ booking, from }: { booking: BookingRow; from: AdminTabId }) {
     const status = statusOf(booking.approvalStatus, booking.jobStatus);
     const action = booking.approvalStatus === "pending_approval" ? "Review" : "View";
     const hasAppointmentTime = Number.isFinite(Date.parse(booking.dateTime));
@@ -119,7 +122,9 @@ function Row({ booking }: { booking: BookingRow }) {
             </span>
             <div className={base.rowMain}>
                 <h3 className={base.rowTitle}>
-                    {serviceTitle(booking.serviceType)} <Pill tone={status.tone}>{status.label}</Pill>
+                    {serviceTitle(booking.serviceType)} {booking.needsReview
+                        ? <Pill tone="amber">Needs review</Pill>
+                        : <Pill tone={status.tone}>{status.label}</Pill>}
                 </h3>
                 <span className={base.rowFor}>
                     {booking.customerName || "Unnamed customer"}
@@ -128,15 +133,17 @@ function Row({ booking }: { booking: BookingRow }) {
                 <span className={base.rowFor}>
                     {booking.destination} · {booking.helperName ? `Helper: ${booking.helperName}` : "No helper assigned"}
                 </span>
+                {booking.needsReview && <span className={base.rowFor}>Scheduled time passed · Job never started</span>}
                 <span className={`${base.rowWhen} ${styles.bookingTime}`}>
                     <CalendarIcon size={14}/>
                     {hasAppointmentTime ? <time dateTime={booking.dateTime}>{formatWhen(booking.dateTime)}</time> : <span>Appointment time unavailable</span>}
                 </span>
+                {booking.completedAt && <span className={base.rowFor}>Completed <time dateTime={booking.completedAt}>{formatWhen(booking.completedAt)}</time></span>}
                 <BookingMetrics effortHrs={booking.effortHrs} distanceKm={booking.distanceKm}/>
             </div>
             <div className={`${base.rowSide} ${styles.bookingSide}`}>
                 <strong>{formatMoney(booking.quoteAmount, booking.currency)}</strong>
-                <Link href={bookingHref(booking.bookingId)} className={base.btnSmall} aria-label={`${action} booking ${booking.bookingId}`}>{action}</Link>
+                <Link href={bookingHref(booking.bookingId, from)} className={base.btnSmall} aria-label={`${action} booking ${booking.bookingId}`}>{action}</Link>
             </div>
         </li>
     );
@@ -144,12 +151,14 @@ function Row({ booking }: { booking: BookingRow }) {
 
 function BookingSection({
     rows,
+    from,
     query,
     empty,
     error,
     sort,
 }: {
     rows: BookingRow[] | undefined;
+    from: AdminTabId;
     query: string;
     empty: string;
     error?: string;
@@ -173,7 +182,7 @@ function BookingSection({
             {!rows && !error && <p className={base.muted} role="status">Loading bookings…</p>}
             {found.length > 0 && (
                 <ul className={base.rows}>
-                    {ordered.slice(0, shown).map((b) => <Row key={b.bookingId} booking={b}/>)}
+                    {ordered.slice(0, shown).map((b) => <Row key={b.bookingId} booking={b} from={from}/>)}
                 </ul>
             )}
             {found.length > PAGE_SIZE && (
@@ -231,28 +240,32 @@ function AlertItem({
     const [open, setOpen] = useState<"helper" | "cancel" | null>(null);
     const path = `/alerts/${encodeURIComponent(alert.alertId)}`;
     const next = alert.nextBooking;
+    const missedStart = alert.kind === "job_not_started";
 
     return (
-        <li className={`${styles.alert} ${next ? styles.urgent : ""}`}>
+        <li className={`${styles.alert} ${next || missedStart ? styles.urgent : ""}`}>
             <h3 className={base.rowTitle}>
                 {ALERT_KINDS[alert.kind] ?? alert.kind}
                 {next && <Pill tone="red">Urgent</Pill>}
             </h3>
             <p>{alert.message}</p>
             <p className={base.muted}>
-                <Link href={bookingHref(alert.booking.bookingId)} className={styles.link}>
-                    {alert.booking.bookingId}
-                </Link>
+                {missedStart ? alert.booking.bookingId : (
+                    <Link href={bookingHref(alert.booking.bookingId, "alerts")} className={styles.link}>
+                        {alert.booking.bookingId}
+                    </Link>
+                )}
                 {" · "}{alert.booking.customerName || "Unnamed customer"} · {alert.booking.destination} · Raised {formatWhen(alert.createdAt)}
             </p>
             {next && (
                 <p className={base.muted}>
                     Next appointment:{" "}
-                    <Link href={bookingHref(next.bookingId)} className={styles.link}>{next.bookingId}</Link>
+                    <Link href={bookingHref(next.bookingId, "alerts")} className={styles.link}>{next.bookingId}</Link>
                     {" · "}{next.destination} · {formatWhen(next.dateTime)}
                 </p>
             )}
             <div className={styles.actions}>
+                {missedStart && <Link href={bookingHref(alert.booking.bookingId, "alerts")} className={base.btnSmall}>Review booking</Link>}
                 {next && (
                     <>
                         <button type="button" className={base.btnSmall} aria-expanded={open === "helper"} onClick={() => setOpen(open === "helper" ? null : "helper")}>
@@ -287,6 +300,7 @@ function AlertItem({
 
 function ExtraBills({
     bills,
+    from,
     bookingSummaries,
     query,
     error,
@@ -296,6 +310,7 @@ function ExtraBills({
     run,
 }: {
     bills: ExtraBill[] | undefined;
+    from: "overview" | "extra-bills";
     bookingSummaries?: BookingRow[];
     query: string;
     error?: string;
@@ -343,7 +358,7 @@ function ExtraBills({
                             </div>
                             <div className={styles.actions}>
                                 <strong>{formatMoney(b.overrunAmount, b.currency)}</strong>
-                                <Link href={bookingHref(b.bookingId)} className={base.btnSmall} aria-label={`View booking ${b.bookingId}`}>View</Link>
+                                <Link href={bookingHref(b.bookingId, from)} className={base.btnSmall} aria-label={`View booking ${b.bookingId}`}>View</Link>
                                 <ConfirmButton
                                     label="Waive"
                                     question="Waive this bill?"
@@ -359,23 +374,13 @@ function ExtraBills({
     );
 }
 
-const TABS = [
-    { id: "overview", label: "Dashboard" },
-    { id: "to-approve", label: "To be approved" },
-    { id: "awaiting", label: "Awaiting customer" },
-    { id: "approved", label: "Approved" },
-    { id: "extra-bills", label: "Extra bills" },
-    { id: "cancelled", label: "Cancelled" },
-] as const;
-
-type TabId = (typeof TABS)[number]["id"];
-type SortableTabId = Exclude<TabId, "overview">;
+type SortableTabId = Exclude<AdminTabId, "overview">;
 
 const BOOKING_QUEUES = {
     "to-approve": { field: "to_be_approved", empty: "No requests are waiting for approval." },
     awaiting: { field: "awaiting_customer", empty: "No bookings are waiting on a customer." },
-    approved: { field: "approved", empty: "No confirmed bookings." },
-    cancelled: { field: "cancelled", empty: "No cancelled bookings." },
+    approved: { field: "approved", empty: "No confirmed bookings in progress or scheduled." },
+    history: { field: "history", empty: "No bookings with this status." },
 } as const;
 
 function subscribeToHash(onChange: () => void) {
@@ -391,12 +396,14 @@ export default function AdminDashboard({ adminName }: { adminName: string }) {
     const alerts = useAdminData<{ alerts: AdminAlert[] }>("/alerts", ALERT_POLL_MS);
     const bills = useAdminData<{ extraBills: ExtraBill[] }>("/extra-bills", DASHBOARD_POLL_MS);
     const [query, setQuery] = useState("");
+    const [historyStatus, setHistoryStatus] = useState<HistoryStatus>("all");
     const [sortOrders, setSortOrders] = useState<Partial<Record<SortableTabId, SortOrder>>>({});
     const hash = useSyncExternalStore(subscribeToHash, getHash, getServerHash);
-    const active = TABS.find((tab) => tab.id === hash) ?? TABS[0];
+    const origin = getBookingOrigin(hash);
+    const active = ADMIN_TABS.find((tab) => tab.id === origin) ?? ADMIN_TABS[0];
     const tab = active.id;
     const sort: SortSelection | undefined = tab === "overview" ? undefined : {
-        order: sortOrders[tab] ?? (tab === "to-approve" ? "appointment-ascending" : "original"),
+        order: sortOrders[tab] ?? (tab === "to-approve" ? "appointment-ascending" : tab === "history" ? "appointment-descending" : "original"),
         onChange: (order) => setSortOrders((current) => ({ ...current, [tab]: order })),
     };
     const sectionHeader = useRef<HTMLElement>(null);
@@ -406,7 +413,7 @@ export default function AdminDashboard({ adminName }: { adminName: string }) {
 
     useEffect(() => {
         if (hash === "alerts") alertsHeading.current?.focus();
-        else if (hash && hash === tab) sectionHeader.current?.focus();
+        else if (getBookingOrigin(hash) === tab) sectionHeader.current?.focus();
     }, [hash, tab]);
 
     // An action can change any of the three
@@ -422,21 +429,36 @@ export default function AdminDashboard({ adminName }: { adminName: string }) {
     const alertCount = openAlerts?.length ?? data?.open_alert_count;
     const extraBills = bills.data?.extraBills;
     const queue = tab !== "overview" && tab !== "extra-bills" ? BOOKING_QUEUES[tab] : undefined;
+    const queues = data && {
+        ...data,
+        approved: data.approved.filter((booking) => booking.jobStatus !== "completed"),
+        history: [
+            ...data.approved.filter((booking) => booking.jobStatus === "completed"),
+            ...data.cancelled,
+            ...(data.closed_history ?? []),
+        ],
+    };
+    const queueRows = queue && queues?.[queue.field];
+    const filteredRows = tab === "history" && historyStatus !== "all"
+        ? queueRows?.filter((booking) => historyStatus === "completed"
+            ? booking.jobStatus === "completed" && booking.approvalStatus === "confirmed"
+            : booking.approvalStatus === historyStatus)
+        : queueRows;
     const showAllResults = tab === "overview" && Boolean(search);
     const refreshing = dashboard.refreshing || alerts.refreshing || bills.refreshing;
-    const allBookings = showAllResults && data ? Object.values(BOOKING_QUEUES).flatMap(({ field }) => data[field]) : undefined;
+    const allBookings = showAllResults && queues ? Object.values(BOOKING_QUEUES).flatMap(({ field }) => queues[field]) : undefined;
     const loadErrors = [
         { source: "Bookings", message: (queue || showAllResults || (tab === "extra-bills" && !data)) && dashboard.error },
         { source: "Alerts", message: tab === "overview" && alerts.error },
         { source: "Extra bills", message: (tab === "extra-bills" || showAllResults) && bills.error },
     ];
 
-    const counts: Record<TabId, number | undefined> = {
+    const counts: Record<AdminTabId, number | undefined> = {
         "to-approve": data?.to_be_approved.length,
         awaiting: data?.awaiting_customer.length,
-        approved: data?.approved.length,
+        approved: queues?.approved.length,
         "extra-bills": extraBills?.length ?? data?.extra_bills.length,
-        cancelled: data?.cancelled.length,
+        history: queues?.history.length,
         overview: undefined,
     };
 
@@ -446,7 +468,7 @@ export default function AdminDashboard({ adminName }: { adminName: string }) {
             alertCount={alertCount}
             tabs={
                 <nav className={styles.tabs} aria-label="Admin sections">
-                    {TABS.map((t) => (
+                    {ADMIN_TABS.map((t) => (
                         <a
                             key={t.id}
                             href={`#${t.id}`}
@@ -494,6 +516,17 @@ export default function AdminDashboard({ adminName }: { adminName: string }) {
                         {refreshing ? "Refreshing…" : "Refresh"}
                     </button>
                 </div>
+                {tab === "history" && (
+                    <label className={styles.historyFilter}>
+                        <span>Status</span>
+                        <select value={historyStatus} onChange={(event) => setHistoryStatus(event.target.value as HistoryStatus)}>
+                            <option value="all">All history statuses</option>
+                            {HISTORY_STATUSES.map((status) => (
+                                <option key={status} value={status}>{status === "completed" ? "Completed" : statusOf(status).label}</option>
+                            ))}
+                        </select>
+                    </label>
+                )}
             </section>
 
             {loadErrors.map(({ source, message }) => message && (
@@ -504,8 +537,8 @@ export default function AdminDashboard({ adminName }: { adminName: string }) {
             {showAllResults && (
                 <section className={styles.searchResults} aria-labelledby="admin-results-heading">
                     <h2 id="admin-results-heading" className={base.cardTitle}>Search results</h2>
-                    <BookingSection rows={allBookings} query={search} empty="No bookings." error={dashboard.error}/>
-                    <ExtraBills bills={extraBills} query={search} error={bills.error} showHeading busy={busy} run={run}/>
+                    <BookingSection rows={allBookings} from="overview" query={search} empty="No bookings." error={dashboard.error}/>
+                    <ExtraBills bills={extraBills} from="overview" query={search} error={bills.error} showHeading busy={busy} run={run}/>
                 </section>
             )}
 
@@ -527,8 +560,9 @@ export default function AdminDashboard({ adminName }: { adminName: string }) {
 
             {queue && (
                 <BookingSection
-                    key={tab}
-                    rows={data?.[queue.field]}
+                    key={tab === "history" ? historyStatus : tab}
+                    rows={filteredRows}
+                    from={tab}
                     query={search}
                     empty={queue.empty}
                     error={dashboard.error}
@@ -538,6 +572,7 @@ export default function AdminDashboard({ adminName }: { adminName: string }) {
             {tab === "extra-bills" && (
                 <ExtraBills
                     bills={extraBills}
+                    from="extra-bills"
                     bookingSummaries={data?.extra_bills}
                     query={search}
                     error={bills.error}
