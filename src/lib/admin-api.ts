@@ -99,9 +99,20 @@ export type BookingDetail = {
         paymentStatus: string;
         denialReason: string | null;
         cancellationReason: string | null;
+        cancelledAt?: string | null;
+        // Money going back to the customer: "returned" (never taken) or "due" (an admin refunds it)
+        refund?: "returned" | "due" | null;
         createdAt: string;
     };
-    customer: { id: string; name: string | null; email: string | null; phoneNumber: string | null } | null;
+    customer: {
+        id: string;
+        name: string | null;
+        email: string | null;
+        phoneNumber: string | null;
+        // ISO country code, e.g. "IN"
+        country: string | null;
+        image: string | null;
+    } | null;
     helper: { id: string; name: string | null; phoneNumber: string | null } | null;
 };
 

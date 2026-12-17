@@ -45,7 +45,7 @@
     width: fit-content;
     padding: 8px 12px;
     border-radius: 5px;
-    background: rgba(135, 46, 124, 0.19);
+    background: color-mix(in srgb, var(--red) 19%, transparent);
     font-size: 14px;
     color: var(--red-dark);
 }
@@ -187,15 +187,24 @@
     transition: border-color 0.3s, box-shadow 0.3s;
 }
 
-/* While the booking is happening: the map in its usual colours, with a green edge */
+/* While the booking is happening: the map in its usual colours, with a blue edge */
 .mapLive {
-    border-color: #22c55e;
-    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18), var(--card-shadow);
+    border-color: #2f45d8;
+    box-shadow: 0 0 0 3px rgba(47, 69, 216, 0.18), var(--card-shadow);
 }
 
 .mapLive .mapCanvas :global(canvas),
 .mapLive .mapCanvas :global(.gm-style img) {
     filter: none;
+}
+
+/* Without a styled map ID: Google's default colours pulled towards the cool grey-blue
+   of the tracking palette (pale blocks, periwinkle water), live or not */
+.mapTinted .mapCanvas :global(canvas),
+.mapTinted .mapCanvas :global(.gm-style img),
+.mapTinted.mapLive .mapCanvas :global(canvas),
+.mapTinted.mapLive .mapCanvas :global(.gm-style img) {
+    filter: saturate(0.45) hue-rotate(12deg) brightness(1.04) contrast(0.9);
 }
 
 .mapLiveDot {
@@ -204,14 +213,74 @@
     height: 8px;
     margin-right: 8px;
     border-radius: 50%;
-    background: #22c55e;
+    background: #2f45d8;
     vertical-align: middle;
     animation: livePulse 1.6s ease-out infinite;
 }
 
 @keyframes livePulse {
-    0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55); }
-    100% { box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); }
+    0% { box-shadow: 0 0 0 0 rgba(47, 69, 216, 0.55); }
+    100% { box-shadow: 0 0 0 8px rgba(47, 69, 216, 0); }
+}
+
+/* The helper's route, leg by leg (top right, clear of the ETA card on the left) */
+.routeLegs {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    max-width: 55%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.routeLegs a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px 4px 4px;
+    border-radius: 999px;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(20, 20, 20, 0.15);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    text-transform: capitalize;
+}
+
+.legNum {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #e5e7eb;
+    color: var(--ink);
+    font-size: 11px;
+}
+
+.leg_current a {
+    background: #2f45d8;
+    color: #fff;
+}
+
+.leg_current .legNum {
+    background: #fff;
+    color: #2f45d8;
+}
+
+.leg_done a {
+    color: var(--muted);
+}
+
+.leg_done .legNum {
+    background: #1c2040;
+    color: #fff;
 }
 
 .mapError {
@@ -229,17 +298,16 @@
     flex-direction: column;
     gap: 1px;
     padding: 8px 14px;
-    border-left: 4px solid var(--red);
-    border-radius: 10px;
+    border-radius: 14px;
     background: #fff;
-    box-shadow: 0 6px 18px rgba(20, 20, 20, 0.12);
+    box-shadow: 0 6px 18px rgba(28, 32, 64, 0.14);
 }
 
 .mapEta strong {
     font-size: 20px;
     font-weight: 700;
     line-height: 1.15;
-    color: #188038;
+    color: #1c2040;
 }
 
 .mapEta span {
@@ -291,6 +359,13 @@
 .mapBar .navButton {
     height: 44px;
     padding: 0 20px 0 16px;
+    border-color: #2f45d8;
+    background: #2f45d8;
+}
+
+.mapBar .navButton:hover {
+    border-color: #2437b8;
+    background: #2437b8;
 }
 
 .mapBar .navText {
@@ -438,8 +513,8 @@
 }
 
 @keyframes pulse {
-    0% { box-shadow: 0 0 0 0 rgba(135, 46, 124, 0.5); }
-    100% { box-shadow: 0 0 0 8px rgba(135, 46, 124, 0); }
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--red) 50%, transparent); }
+    100% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--red) 0%, transparent); }
 }
 
 .callButton {
@@ -459,6 +534,93 @@
 
 /* Service for */
 
+/* No tint and no edge line: just a soft blue glow (the map's blue) instead of the grey shadow */
+.serviceFor {
+    border-color: transparent;
+    background: #fff;
+    box-shadow: 0 6px 20px rgba(47, 69, 216, 0.18);
+}
+
+.serviceForHead {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+/* The card's title: small and grey, under the name's weight */
+.serviceForLabel {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #9a9ea8;
+}
+
+/* Gender (with its ♀ / ♂) and who they are to the customer, on one small grey line */
+.personMeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    font-size: 12px;
+    color: #8a8f9c;
+}
+
+.personMeta span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+/* The pickup city on that line: bold black, unlike the grey around it */
+.personMeta .personCity {
+    font-weight: 700;
+    color: #141414;
+}
+
+/* The kind of service, as a small blue pill (the map's blue) */
+.serviceType {
+    align-self: flex-start;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(47, 69, 216, 0.08);
+    color: #2f45d8;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.personPhone {
+    font-size: 14px;
+    color: var(--body);
+}
+
+.contactButtons {
+    display: flex;
+    flex: none;
+    gap: 8px;
+}
+
+.contactButtons .callButton {
+    width: 40px;
+    height: 40px;
+}
+
+.whatsappButton {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #25d366;
+    color: #fff;
+}
+
+.whatsappButton:hover {
+    background: #1da851;
+}
+
 .eyebrow {
     font-size: 12px;
     font-weight: 600;
@@ -467,11 +629,19 @@
     color: var(--muted);
 }
 
+/* The same size as the name on the customer card (customer-card.module.css) */
 .card h2.personName {
     margin-top: 4px;
-    font-size: 22px;
-    font-weight: 600;
-    line-height: 1.2;
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: #1f1f1f;
+}
+
+@media (max-width: 480px) {
+    .card h2.personName {
+        font-size: 24px;
+    }
 }
 
 .contactList {

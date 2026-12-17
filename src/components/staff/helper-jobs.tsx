@@ -11,6 +11,8 @@ export type Job = {
     serviceType: string;
     companionPurpose: string | null;
     vehicleSource: string | null;
+    roundTrip?: boolean;
+    airportDirection?: string | null;
     description: string | null;
     pickup: string | null;
     destination: string;
@@ -22,6 +24,8 @@ export type Job = {
     completedAt: string | null;
     serviceHrs: string | null;
     approvalStatus: string;
+    approvalMode?: string | null;
+    createdAt?: string | null;
     jobStatus: string;
     // The latest step marked (null before the first), its label, and the service's steps
     jobStage: string | null;
@@ -31,6 +35,12 @@ export type Job = {
     events?: { stage: string; at: string }[];
     customerName: string | null;
     customerPhone: string | null;
+    customerEmail: string | null;
+    // ISO country code, e.g. "IN"
+    customerCountry: string | null;
+    customerImage: string | null;
+    // Where the job ends (only on GET /helper/jobs/:id), for navigating back to base
+    base?: { lat: number; lng: number } | null;
 };
 
 // One step of a job: `label` is what the customer sees, `action` the helper's button

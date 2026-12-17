@@ -1,0 +1,154 @@
+/* The customer block on the helper's job page and the admin booking page. Its own
+   colours, so it looks the same in both portals. */
+
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px 20px;
+    border: 1px solid #e7e8ec;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 6px 20px rgba(20, 20, 20, 0.06);
+}
+
+/* Small and grey: the name below is what matters. Same as "Service for"
+   (.serviceForLabel in booking-details.module.css) */
+.heading {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #9a9ea8;
+}
+
+.person {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.avatar {
+    flex: none;
+    width: 72px;
+    height: 72px;
+    overflow: hidden;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    background: #e8eefc;
+    box-shadow: 0 0 0 1px #e7e8ec, 0 4px 12px rgba(20, 20, 20, 0.08);
+}
+
+.avatar img,
+.avatar svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    font-size: 13px;
+    color: #555a66;
+}
+
+/* Twice the old 15px */
+.name {
+    overflow: hidden;
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: #1f1f1f;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.call {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #1f1f1f;
+    color: #fff;
+}
+
+.buttons {
+    display: flex;
+    flex: none;
+    gap: 8px;
+}
+
+.whatsapp {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #25d366;
+    color: #fff;
+}
+
+.whatsapp:hover {
+    background: #1da851;
+}
+
+.badge {
+    font-size: 12px;
+    font-weight: 600;
+    color: #16a34a;
+}
+
+.meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin: 0;
+    padding: 12px 0 0;
+    border-top: 1px solid #eef0f3;
+    list-style: none;
+    font-size: 13px;
+    color: #555a66;
+}
+
+.meta li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.meta svg {
+    flex: none;
+    color: #8a8f9c;
+}
+
+.meta a {
+    overflow: hidden;
+    color: inherit;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.meta a:hover {
+    text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+    .name {
+        font-size: 24px;
+    }
+
+    .avatar {
+        width: 60px;
+        height: 60px;
+    }
+}

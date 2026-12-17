@@ -1,0 +1,115 @@
+/* Booking status and Live progress (status-blocks.tsx). The brand colour comes from
+   the page (--red: the site purple, or the helper portal's pink), purple otherwise. */
+
+.timeline {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.timeline li {
+    position: relative;
+    display: flex;
+    gap: 14px;
+    padding-bottom: 22px;
+}
+
+.timeline li:last-child {
+    padding-bottom: 0;
+}
+
+.timeline li:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    top: 22px;
+    bottom: 2px;
+    left: 9px;
+    border-left: 2px dotted color-mix(in srgb, var(--red, #872e7c) 45%, white);
+}
+
+.timeline li.todo:not(:last-child)::before,
+.timeline li.current:not(:last-child)::before {
+    border-left-color: #d4d6db;
+}
+
+.dot {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border: 1.5px solid #c9ccd2;
+    border-radius: 50%;
+    background: #fff;
+}
+
+.done .dot {
+    border-color: var(--red, #872e7c);
+    background: var(--red, #872e7c);
+    box-shadow: 0 0 0 3px var(--red-soft, #f3e4f1);
+}
+
+/* The step happening now: a black dot */
+.current .dot {
+    border: 5px solid #fff;
+    background: #141414;
+    box-shadow: 0 0 0 1.5px #d4d6db;
+}
+
+/* Rejected, declined, expired or cancelled: a red cross */
+.stopped .dot {
+    border-color: #dc2626;
+    background: #dc2626;
+    box-shadow: 0 0 0 3px #fde2e2;
+}
+
+.timeline div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-top: 1px;
+    font-size: 14px;
+}
+
+.timeline strong {
+    font-weight: 600;
+    color: #1f1f1f;
+}
+
+.todo strong {
+    color: #8a8f9c;
+    font-weight: 500;
+}
+
+.stopped strong {
+    color: #b91c1c;
+}
+
+.timeline span {
+    font-size: 12px;
+    color: #8a8f9c;
+}
+
+.muted {
+    font-size: 13px;
+    color: #8a8f9c;
+}
+
+/* Next to "Live progress" while the job is under way */
+.liveDot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: #2f45d8;
+    vertical-align: middle;
+    animation: livePulse 1.6s ease-out infinite;
+}
+
+@keyframes livePulse {
+    0% { box-shadow: 0 0 0 0 rgba(47, 69, 216, 0.55); }
+    100% { box-shadow: 0 0 0 8px rgba(47, 69, 216, 0); }
+}

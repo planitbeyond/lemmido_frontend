@@ -87,7 +87,13 @@ export default function HelperJob({ bookingId }: { bookingId: string }) {
             }}
             // The helper is the one looking; the page shows them the customer instead
             helper={{ name: null, phoneNumber: null }}
-            customer={{ name: job.customerName, phoneNumber: job.customerPhone }}
+            customer={{
+                name: job.customerName,
+                phoneNumber: job.customerPhone,
+                email: job.customerEmail,
+                country: job.customerCountry,
+                image: job.customerImage,
+            }}
             // Their own position, while the portal shares it for this job
             ownLocation={sharing.job?.bookingId === job.bookingId ? sharing.location : null}
             back={{ href: "/helper/jobs", label: "My jobs" }}

@@ -9,49 +9,6 @@ import { formatWhen, useAdminData } from "./admin-shared";
 
 type Booking = BookingDetail["booking"];
 
-export function JobProgress({ booking }: { booking: Booking }) {
-    const stages = booking.stages ?? [];
-    const currentKey = booking.jobStage ?? (
-        booking.jobStatus === "completed" ? "completed" : stages.find((stage) => stage.label === booking.stageLabel)?.key
-    );
-    const currentIndex = stages.findIndex((stage) => stage.key === currentKey);
-    const latest = stages[currentIndex];
-    const latestLabel = booking.stageLabel ?? latest?.label;
-    const currentAt = latest?.at ?? (currentKey === "completed" ? booking.completedAt : null);
-
-    return (
-        <section className={base.card} aria-labelledby="progress-heading">
-            <h2 id="progress-heading" className={base.cardTitle}>Job progress</h2>
-            {latestLabel ? (
-                <div className={styles.latestStep}>
-                    <span>Latest step</span>
-                    <strong>{latestLabel}</strong>
-                    {currentAt && <time dateTime={currentAt}>{formatWhen(currentAt)}</time>}
-                </div>
-            ) : (
-                <p className={base.muted}>No job steps recorded yet.</p>
-            )}
-            {stages.length > 0 && (
-                <ol className={styles.progressList}>
-                    {stages.map((stage, index) => {
-                        const at = stage.at ?? (stage.key === "completed" ? booking.completedAt : null);
-                        const current = stage.key === currentKey;
-                        return (
-                            <li key={stage.key} className={styles.progressStep} aria-current={current ? "step" : undefined}>
-                                <span className={styles.stepDot} aria-hidden="true" data-recorded={Boolean(at)}/>
-                                <div>
-                                    <strong>{stage.label}</strong>
-                                    {at ? <time dateTime={at}>{formatWhen(at)}</time> : <span>{current ? "Current step" : index < currentIndex ? "Skipped" : "Upcoming"}</span>}
-                                </div>
-                            </li>
-                        );
-                    })}
-                </ol>
-            )}
-        </section>
-    );
-}
-
 export function JobTracking({ booking, now }: { booking: Booking; now: number }) {
     const configured = Boolean(process.env.NEXT_PUBLIC_REALTIME_URL);
     // Refresh before the 12-hour tracking token expires.

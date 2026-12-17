@@ -6,7 +6,9 @@ import type { AdminAlert, BookingDetail, ResolvedAlert } from "../../lib/admin-a
 import { bookingHref, bookingReturnHref, type BookingOrigin } from "../../lib/admin-navigation";
 import { ArrowRightIcon, ClockIcon, PinIcon } from "../dashboard/dashboard-icons";
 import base from "../dashboard/dashboard.module.css";
-import { JobProgress, JobTracking } from "./admin-booking-progress";
+import CustomerCard from "../dashboard/customer-card";
+import { JobTracking } from "./admin-booking-progress";
+import { BookingStatusBlock, LiveProgressBlock } from "../dashboard/status-blocks";
 import bookingStyles from "./admin-booking.module.css";
 import styles from "./admin.module.css";
 import {
@@ -219,22 +221,21 @@ function TripDetails({ booking: b, from }: { booking: Booking; from?: BookingOri
     );
 }
 
+// The customer's card (as on the helper's job page), then the helper's contact
 function Contacts({ customer, helper }: Pick<BookingDetail, "customer" | "helper">) {
     return (
+        <>
+        {customer && <CustomerCard customer={customer}/>}
         <section className={base.card} aria-labelledby="contacts-heading">
-            <h2 id="contacts-heading" className={base.cardTitle}>Contacts</h2>
+            <h2 id="contacts-heading" className={base.cardTitle}>Helper</h2>
             <dl className={bookingStyles.facts}>
-                <Fact label="Customer">
-                    {customer?.name || "Unnamed customer"}
-                    {customer?.phoneNumber && <a href={`tel:${customer.phoneNumber}`}>{customer.phoneNumber}</a>}
-                    {customer?.email && <a href={`mailto:${customer.email}`}>{customer.email}</a>}
-                </Fact>
                 <Fact label="Helper">
                     {helper ? helper.name || helper.id : "Not assigned"}
                     {helper?.phoneNumber && <a href={`tel:${helper.phoneNumber}`}>{helper.phoneNumber}</a>}
                 </Fact>
             </dl>
         </section>
+        </>
     );
 }
 
@@ -343,7 +344,20 @@ export default function AdminBooking({ bookingId, adminName, from }: { bookingId
                     <div className={bookingStyles.layout}>
                         <div className={bookingStyles.column}>
                             <TripDetails booking={b} from={from}/>
-                            {showProgress && <JobProgress booking={b}/>}
+                            <BookingStatusBlock
+                                booking={{ ...b, jobStage: b.jobStage ?? null, stages: b.stages ?? [] }}
+                                hasHelper={Boolean(helperId)}
+                                viewer="admin"
+                                cardClassName={base.card}
+                                titleClassName={base.cardTitle}
+                            />
+                            {showProgress && (
+                                <LiveProgressBlock
+                                    booking={{ ...b, jobStage: b.jobStage ?? null, stages: b.stages ?? [] }}
+                                    cardClassName={base.card}
+                                    titleClassName={base.cardTitle}
+                                />
+                            )}
                             {showTracking && <JobTracking key={helperId} booking={b} now={now}/>}
                             <Contacts customer={detail.data.customer} helper={detail.data.helper}/>
                         </div>
