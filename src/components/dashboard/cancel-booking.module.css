@@ -1,0 +1,111 @@
+/* The customer's "Cancel booking" button and its notice (cancel-booking.tsx) */
+
+/* No card: just the button and the notice under it */
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 24px;
+}
+
+
+.policy {
+    margin: 0;
+    font-size: 12px;
+    color: #8a8f9c;
+}
+
+
+
+.cancelButton,
+.dangerButton,
+.keepButton {
+    align-self: flex-start;
+    height: 40px;
+    padding: 0 18px;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* Grey, so it doesn't compete with the page */
+.cancelButton {
+    border: 1px solid #d4d6db;
+    background: #f1f2f4;
+    color: #555a66;
+}
+
+.cancelButton:hover {
+    background: #e7e8ec;
+}
+
+.confirm {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.confirm label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #3f4452;
+}
+
+.confirm textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d4d6db;
+    border-radius: 10px;
+    font: inherit;
+    font-size: 14px;
+    resize: vertical;
+}
+
+.confirm textarea:focus {
+    border-color: #dc2626;
+    outline: none;
+    box-shadow: 0 0 0 3px #fde2e2;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+.dangerButton {
+    border: 0;
+    background: #dc2626;
+    color: #fff;
+}
+
+.dangerButton:hover:not(:disabled) {
+    background: #b91c1c;
+}
+
+.keepButton {
+    border: 1px solid #d4d6db;
+    background: #fff;
+    color: #1f1f1f;
+}
+
+.dangerButton:disabled,
+.keepButton:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.error {
+    margin: 0;
+    font-size: 13px;
+    color: #b91c1c;
+}
+
+.done {
+    margin: 0;
+    font-size: 14px;
+    color: #1f1f1f;
+}

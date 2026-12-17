@@ -101,7 +101,7 @@ export type BookingDetail = {
         cancellationReason: string | null;
         cancelledAt?: string | null;
         // Money going back to the customer: "returned" (never taken) or "due" (an admin refunds it)
-        refund?: "returned" | "due" | null;
+        refund?: "refunded" | "returned" | "due" | null;
         createdAt: string;
     };
     customer: {

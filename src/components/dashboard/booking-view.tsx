@@ -58,7 +58,7 @@ export type ViewBooking = {
     approvalMode?: string | null;
     createdAt?: string | null;
     cancelledAt?: string | null;
-    refund?: "returned" | "due" | null;
+    refund?: "refunded" | "returned" | "due" | null;
     // Where the job ends (staff only), for the helper's last navigation leg
     base?: { lat: number; lng: number } | null;
 };

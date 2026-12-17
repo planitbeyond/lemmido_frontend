@@ -21,8 +21,9 @@ export type StatusBooking = {
     cancelledAt?: string | null;
     cancellationReason?: string | null;
     denialReason?: string | null;
-    // Money going back to the customer: "returned" (never taken) or "due" (an admin refunds it)
-    refund?: "returned" | "due" | null;
+    // Money going back to the customer: "refunded" (sent back), "returned" (never taken)
+    // or "due" (owed, not sent yet)
+    refund?: "refunded" | "returned" | "due" | null;
     jobStatus: string;
     jobStage: string | null;
     completedAt?: string | null;
@@ -112,10 +113,13 @@ export function bookingStatusSteps(b: StatusBooking, hasHelper: boolean, viewer:
     if (s === "cancelled") {
         steps.push({ key: "cancelled", label: "Cancelled", detail: [when(b.cancelledAt), b.cancellationReason].filter(Boolean).join(" · ") || null, stopped: true });
     }
-    if (b.refund === "returned") {
+    if (b.refund === "returned" || b.refund === "refunded") {
         steps.push({ key: "refunded", label: "Refunded", detail: you ? "The money goes back to your account" : "Money returned to the customer", done: true });
     } else if (b.refund === "due") {
-        steps.push({ key: "refunded", label: "Refunded", detail: you ? "Your refund is being processed" : "Refund due: an admin refunds it", done: false });
+        steps.push({ key: "refunded", label: "Refunded", detail: you ? "Your refund is being processed automatically" : "Refund in progress: retried automatically", done: false });
+    } else if (s === "cancelled" && b.paymentStatus === "paid") {
+        // Paid, cancelled, and nothing going back: cancelled within 48 hours of the service
+        steps.push({ key: "refunded", label: "Not refunded", detail: "Cancelled within 48 hours of the service", stopped: true });
     }
 
     const result = withCurrent(steps);
