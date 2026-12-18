@@ -12,7 +12,7 @@ import styles from "./booking-details.module.css";
 
 // GET /bookings/mine/:bookingId
 type Details = {
-    booking: ViewBooking & { approvalMode: "auto" | "admin"; quoteAmount: number | null; currency: string; paymentStatus: string };
+    booking: ViewBooking & { approvalMode: "auto" | "admin"; quoteAmount: number | null; currency: string; paymentStatus: string; overrunAmount?: number | null; overrunStatus?: string };
     helper: Person | null;
     tracking: { token: string } | null;
 };
@@ -72,6 +72,8 @@ export default function BookingDetails({ bookingId }: { bookingId: string }) {
 
     const { booking: b, helper, tracking } = details;
     const canPay = (b.approvalStatus === "accepted" || b.approvalStatus === "awaiting_payment") && b.quoteAmount !== null && b.paymentStatus === "unpaid";
+    // The extra bill for a job that ran over (emailed to the customer when the job finished)
+    const canPayExtra = b.overrunStatus === "due" && b.overrunAmount != null && b.overrunAmount > 0;
     return (
         <BookingView
             viewer="customer"
@@ -79,10 +81,19 @@ export default function BookingDetails({ bookingId }: { bookingId: string }) {
             helper={helper}
             trackingToken={tracking?.token}
             back={{ href: "/dashboard", label: "My dashboard" }}
-            priceAction={canPay && (
+            priceAction={canPay ? (
                 <PayButton
                     bookingId={b.bookingId}
                     label={`Pay ${formatMoney(b.quoteAmount!, b.currency)}`}
+                    className={styles.btnRed}
+                    errorClassName={styles.error}
+                    onSettled={() => setVersion((v) => v + 1)}
+                />
+            ) : canPayExtra && (
+                <PayButton
+                    bookingId={b.bookingId}
+                    kind="overrun"
+                    label={`Pay extra time ${formatMoney(b.overrunAmount!, b.currency)}`}
                     className={styles.btnRed}
                     errorClassName={styles.error}
                     onSettled={() => setVersion((v) => v + 1)}

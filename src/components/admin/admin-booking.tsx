@@ -28,6 +28,8 @@ import {
 } from "./admin-shared";
 
 const MANAGEABLE_STATUSES = ["quoted", "accepted", "confirmed"];
+const CLOSED_STATUSES = ["cancelled", "expired", "denied", "declined"];
+const REFUND_LABELS = { refunded: "Refunded", returned: "Returned by Razorpay (never taken)", due: "Due: not sent yet" } as const;
 const AIRPORT_NAMES = {
     cok: "Cochin International Airport (COK)",
     trv: "Trivandrum International Airport (TRV)",
@@ -118,6 +120,60 @@ function ChangeHelperForm({ bookingId, currentId, busy, run }: { bookingId: stri
     );
 }
 
+// A closed booking whose payment was taken and hasn't gone back yet: an admin can
+// refund it in full (POST /admin/bookings/:id/refund). Open bookings are refunded by
+// cancelling them instead.
+function canRefund(b: Booking) {
+    return CLOSED_STATUSES.includes(b.approvalStatus)
+        && b.paymentStatus !== "unpaid"
+        && b.refund !== "refunded"
+        && b.refund !== "returned";
+}
+
+// Refund in full, with an optional note kept on the payment (not shown to the customer)
+function RefundForm({ booking: b, busy, run }: { booking: Booking; busy: boolean; run: Run }) {
+    const [reason, setReason] = useState("");
+    const [asking, setAsking] = useState(false);
+    const amount = formatMoney(b.quoteAmount, b.currency);
+    const retry = b.refund === "due";
+    return (
+        <form
+            className={styles.form}
+            onSubmit={(e) => {
+                e.preventDefault();
+                if (!asking) return setAsking(true);
+                setAsking(false);
+                void run(
+                    `/bookings/${encodeURIComponent(b.bookingId)}/refund`,
+                    `Refund of ${amount} sent through Razorpay.`,
+                    reason.trim() ? { reason: reason.trim() } : {},
+                );
+            }}
+        >
+            <p className={base.muted}>
+                {retry
+                    ? "An earlier refund didn't go through. It's retried automatically every 10 minutes, or you can try now."
+                    : `Sends the full ${amount} back to the customer through Razorpay.`}
+            </p>
+            <label className={styles.field}>
+                <span>Note (optional, kept on the payment)</span>
+                <input type="text" maxLength={250} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Refunded by Lemmido"/>
+            </label>
+            {asking ? (
+                <span className={styles.confirm}>
+                    <span>Refund {amount}? This can&apos;t be undone.</span>
+                    <button type="submit" className={base.btnSmall} disabled={busy}>Yes, refund</button>
+                    <button type="button" className={base.btnSmall} onClick={() => setAsking(false)}>No</button>
+                </span>
+            ) : (
+                <button type="submit" className={base.btnOutline} disabled={busy}>
+                    {retry ? "Retry refund" : `Refund ${amount}`}
+                </button>
+            )}
+        </form>
+    );
+}
+
 function Actions({ detail, now, busy, run }: { detail: BookingDetail; now: number; busy: boolean; run: Run }) {
     const b = detail.booking;
     const path = `/bookings/${encodeURIComponent(b.bookingId)}`;
@@ -126,8 +182,9 @@ function Actions({ detail, now, busy, run }: { detail: BookingDetail; now: numbe
     const canCancel = MANAGEABLE_STATUSES.includes(b.approvalStatus) && !completed;
     const canChange = canCancel && !scheduledTimePassed(b, now) && !helperHoldEnded(b, now);
     const billDue = b.overrunStatus === "due";
+    const refundable = canRefund(b);
 
-    if (!pending && !canCancel && !billDue) return null;
+    if (!pending && !canCancel && !billDue && !refundable) return null;
 
     return (
         <section className={base.card} aria-labelledby="actions-heading">
@@ -162,6 +219,12 @@ function Actions({ detail, now, busy, run }: { detail: BookingDetail; now: numbe
                             onConfirm={() => void run(`${path}/waive-extra-bill`, "Extra bill waived.")}/>
                     </div>
                 </div>
+            )}
+            {refundable && (
+                <details className={bookingStyles.secondaryAction} open={b.refund === "due"}>
+                    <summary>{b.refund === "due" ? "Refund due" : "Refund payment"}</summary>
+                    <RefundForm booking={b} busy={busy} run={run}/>
+                </details>
             )}
         </section>
     );
@@ -252,6 +315,7 @@ function PaymentDetails({ booking: b }: { booking: Booking }) {
                 <Pill tone={b.paymentStatus === "paid" ? "green" : "amber"}>{paymentLabel}</Pill>
             </div>
             <dl className={bookingStyles.facts}>
+                {b.refund && <Fact label="Refund">{REFUND_LABELS[b.refund]}</Fact>}
                 <Fact label="Extra-time rate">{b.overrunRate > 0 ? `${formatMoney(b.overrunRate, b.currency)} / h` : "Not set"}</Fact>
                 {billLabel && (
                     <Fact label="Extra bill">

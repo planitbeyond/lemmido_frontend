@@ -100,7 +100,7 @@ export type BookingDetail = {
         denialReason: string | null;
         cancellationReason: string | null;
         cancelledAt?: string | null;
-        // Money going back to the customer: "returned" (never taken) or "due" (an admin refunds it)
+        // Money going back to the customer: "refunded", "returned" (never taken) or "due" (owed, not sent yet)
         refund?: "refunded" | "returned" | "due" | null;
         createdAt: string;
     };
@@ -147,6 +147,7 @@ const MESSAGES: Record<string, string> = {
     JOB_ENDED: "That job is already over, so its helper can't be changed.",
     ALERT_NOT_FOUND: "This alert has already been resolved.",
     NO_NEXT_APPOINTMENT: "This alert has no next appointment.",
+    REFUND_FAILED: "Razorpay couldn't make the refund just now. It's marked as due and retried automatically every 10 minutes.",
 };
 
 // One call to /admin{path}, e.g. adminFetch("/dashboard"). Throws AdminApiError.

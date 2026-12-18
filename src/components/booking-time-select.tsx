@@ -14,10 +14,16 @@ type Props = {
     // How long before the pickup the helper leaves base, in minutes: a time is only
     // offered when a helper is free for the whole job, base to base, as saving it checks
     leadMinutes?: number;
+    // How many days the job runs over (default 1): a time is only offered when a
+    // helper is free for the whole span
+    days?: number;
+    // The job goes to an admin, who confirms the price and assigns the helper. Times
+    // are still only offered when a helper is free; this only changes the hint.
+    adminNote?: boolean;
     // What to show while there's no task length, e.g. what to fill in first
     taskHint?: string;
-    // The job needs an admin's approval, who also assigns the helper: offer every
-    // time outside the notice period, without checking helpers
+    // No task length to check helpers for (e.g. a tour an admin schedules): offer every
+    // time outside the notice period
     anyTime?: boolean;
     // With anyTime: the HH:MM times to offer instead of every hour
     slotTimes?: string[];
@@ -115,6 +121,8 @@ export default function BookingTimeSelect({
     date,
     taskMinutes,
     leadMinutes = 0,
+    days = 1,
+    adminNote = false,
     taskHint = "Enter the service hours first.",
     anyTime = false,
     slotTimes = SLOT_TIMES,
@@ -122,7 +130,7 @@ export default function BookingTimeSelect({
     accentColor = "#1a73e8",
     defaultValue,
 }: Props) {
-    const key = date && taskMinutes && !anyTime ? `date=${date}&taskMinutes=${taskMinutes}&leadMinutes=${leadMinutes}` : undefined;
+    const key = date && taskMinutes && !anyTime ? `date=${date}&taskMinutes=${taskMinutes}&leadMinutes=${leadMinutes}&days=${days}` : undefined;
     const [loaded, setLoaded] = useState<Loaded | null>(null);
     // The picked time. It stays picked when the list reloads (e.g. a later step changes
     // the trip) as long as it's still offered, so it isn't silently lost before submit.
@@ -156,6 +164,7 @@ export default function BookingTimeSelect({
     else if (!current) hint = "Loading free times…";
     else if ("error" in current) hint = "Couldn't load the free times. Please try again.";
     else if (times.length === 0) hint = "No helper is free that day for this long. Please pick another day.";
+    else if (adminNote) hint = "An admin will confirm the price and assign a helper.";
 
     // Keeps the picked time in the form while its list reloads
     const keptWhileReloading = reloading && chosen ? <input type="hidden" name={name} value={chosen}/> : null;

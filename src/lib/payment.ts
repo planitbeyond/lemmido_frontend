@@ -107,14 +107,16 @@ async function confirmPayment(bookingId: string, paid: CheckoutResponse) {
 
 // "processing": the customer has paid, but the booking isn't confirmed yet. The backend
 // finishes it when Razorpay tells it about the payment.
+// kind "overrun" pays the booking's extra bill for a job that ran over, instead of the booking.
 export async function payForBooking(
     bookingId: string,
     customer: { name?: string; email?: string },
+    kind: "booking" | "overrun" = "booking",
 ): Promise<"confirmed" | "processing" | "closed"> {
     const [Razorpay, image, { res, data: order }] = await Promise.all([
         loadCheckout(),
         loadLogo(),
-        post("/payments/orders", { bookingId }),
+        post("/payments/orders", { bookingId, kind }),
     ]);
     if (!res.ok) throw new Error(order.error ?? "Couldn't start the payment. Please try again.");
 
@@ -129,7 +131,7 @@ export async function payForBooking(
             // Also in the checkout's exit message, which shows a long Razorpay address without it
             name: "Lemmido",
             image,
-            description: `Booking ${bookingId.replace(/^bk_/, "").slice(0, 8).toUpperCase()}`,
+            description: `${kind === "overrun" ? "Extra time, booking" : "Booking"} ${bookingId.replace(/^bk_/, "").slice(0, 8).toUpperCase()}`,
             prefill: customer,
             theme: { color: "#872e7c" },
             handler: resolve,

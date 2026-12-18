@@ -174,9 +174,16 @@ function formatHours(hours: number) {
 // price again, and checks the day isn't full and a helper is still free.
 // Why the picked pickup time can't be booked any more, or null when it can. Checked
 // when leaving the Date & Time and Vehicle steps, so the customer hears about it then
-// rather than after filling everything in. The notice period always applies; a job
-// that needs an admin has its helper assigned later, so only that is checked for it.
-async function timeProblem(date: string, time: string, taskMinutes: number | undefined, leadMinutes: number | undefined): Promise<string | null> {
+// rather than after filling everything in. The notice period always applies, and a
+// helper has to be free for the whole job (over `days` days), whether it's
+// auto-approved or goes to an admin, who assigns the helper later.
+async function timeProblem(
+    date: string,
+    time: string,
+    taskMinutes: number | undefined,
+    leadMinutes: number | undefined,
+    days: number,
+): Promise<string | null> {
     if (Date.parse(`${date}T${time}:00+05:30`) - Date.now() < MIN_NOTICE_HOURS * 60 * 60 * 1000) {
         return `That time is now less than ${MIN_NOTICE_HOURS} hours away. Please pick a later one.`;
     }
@@ -184,7 +191,7 @@ async function timeProblem(date: string, time: string, taskMinutes: number | und
     const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/bookings/check-availability`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ date, time, taskMinutes, leadMinutes }),
+        body: JSON.stringify({ date, time, taskMinutes, leadMinutes, days }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return data.error ?? `Couldn't check that time (HTTP ${res.status}). Please try again.`;
@@ -426,15 +433,18 @@ function RideFormSteps({ kind, draft }: Props & { draft: Draft | null }) {
             : undefined,
     );
     const trip = tripState.status === "done" ? tripState.trip : null;
-    // Over 9 h or more than one day: an admin prices it and assigns the helper, so any
-    // time can be picked rather than only times a helper is free. The 9 h is the whole
-    // job window, base to base on the 30 min grid (as the backend's quote checks it):
-    // leaving base off the half hour can add up to 30 min to the driving and service time
+    // Over 9 h or more than one day: an admin prices it and assigns the helper. The 9 h
+    // is the whole job window, base to base on the 30 min grid (as the backend's quote
+    // checks it): leaving base off the half hour can add up to 30 min to the driving and
+    // service time
     const needsAdmin = trip !== null && (isMultiDay || trip.jobMinutes > MAX_TASK_MINUTES);
     // What helper availability is checked for, unrounded so it's the same window saving
-    // the booking checks: the whole job, from leaving base leadMinutes before the pickup
-    const taskMinutes = trip && !needsAdmin ? trip.taskMinutes : undefined;
+    // the booking checks: the whole job, from leaving base leadMinutes before the pickup,
+    // over jobDays days. Checked the same way whether it's auto-approved or needs an
+    // admin, so only days and times a helper can take are offered either way.
+    const taskMinutes = trip?.taskMinutes;
     const leadMinutes = trip?.leaveBaseMinutes;
+    const jobDays = isMultiDay ? days : 1;
 
     // Why there are no times to pick yet
     let taskHint: string;
@@ -464,7 +474,7 @@ function RideFormSteps({ kind, draft }: Props & { draft: Draft | null }) {
         }
         if (i === timeStep && !data.get("time")) {
             if (isAirport) return date ? "Enter the pickup time." : "Pick the pickup date on the calendar.";
-            if (needsAdmin || taskMinutes) return "Pick a pickup time.";
+            if (taskMinutes) return "Pick a pickup time.";
             return date ? taskHint : "Pick a day on the calendar.";
         }
         if (i === S.vehicle && days > MAX_TRIP_DAYS) return `A booking can cover at most ${MAX_TRIP_DAYS} days.`;
@@ -502,7 +512,7 @@ function RideFormSteps({ kind, draft }: Props & { draft: Draft | null }) {
             if (date && typeof time === "string" && time) {
                 setChecking(true);
                 try {
-                    const problem = await timeProblem(date, time, taskMinutes, leadMinutes);
+                    const problem = await timeProblem(date, time, taskMinutes, leadMinutes, jobDays);
                     if (problem) {
                         setStep(timeStep);
                         setError(problem);
@@ -633,9 +643,9 @@ function RideFormSteps({ kind, draft }: Props & { draft: Draft | null }) {
                                 label="Date"
                                 hideLabel
                                 accentColor={RED}
-                                // A multi-day job is scheduled by an admin, so any day can start it
-                                taskMinutes={isMultiDay ? undefined : taskMinutes}
+                                taskMinutes={taskMinutes}
                                 leadMinutes={leadMinutes}
+                                days={jobDays}
                                 onChange={setDate}
                                 defaultValue={draft?.date}
                             />
@@ -688,8 +698,9 @@ function RideFormSteps({ kind, draft }: Props & { draft: Draft | null }) {
                                 date={date}
                                 taskMinutes={taskMinutes}
                                 leadMinutes={leadMinutes}
+                                days={jobDays}
                                 taskHint={taskHint}
-                                anyTime={needsAdmin}
+                                adminNote={needsAdmin}
                                 defaultValue={draft?.fields.time}
                             />
                             )}
