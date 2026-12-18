@@ -146,7 +146,7 @@ function useNow(intervalMs: number) {
 // to the pickup when setting out (or the property, which has no pickup), on to the
 // destination once they've set off with the customer, and back to the pickup on
 // the way home. Nowhere while they're at a stop, or once the job is over.
-function liveTarget(b: ViewBooking, closed: boolean): Heading {
+export function liveTarget(b: Pick<ViewBooking, "pickup" | "jobStage" | "jobStatus">, closed: boolean): Heading {
     if (closed || b.jobStatus === "completed") return null;
     const toPickup: Heading = b.pickup ? { to: "pickup", label: "to pickup" } : { to: "destination", label: "to destination" };
     switch (b.jobStage) {

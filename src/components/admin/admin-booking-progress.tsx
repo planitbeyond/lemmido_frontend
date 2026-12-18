@@ -4,6 +4,7 @@ import type { BookingDetail } from "../../lib/admin-api";
 import { LOCATION_STALE_MS, useHelperLocation } from "../../lib/use-helper-location";
 import base from "../dashboard/dashboard.module.css";
 import TrackingMap from "../dashboard/tracking-map";
+import { liveTarget } from "../dashboard/booking-view";
 import styles from "./admin-booking.module.css";
 import { formatWhen, useAdminData } from "./admin-shared";
 
@@ -32,6 +33,9 @@ export function JobTracking({ booking, now }: { booking: Booking; now: number })
                         pickup={booking.pickup}
                         destination={booking.destination}
                         helper={live}
+                        // The helper's current step on their marker, and the live route to where they're heading
+                        helperStatus={booking.stageLabel ?? null}
+                        heading={liveTarget({ pickup: booking.pickup, jobStage: booking.jobStage ?? null, jobStatus: booking.jobStatus }, false)}
                         status={fresh ? "Live location" : "Last known location"}
                         detail={formatWhen(new Date(live.timestamp).toISOString())}
                         live={fresh}
