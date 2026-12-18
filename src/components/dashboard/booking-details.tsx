@@ -7,6 +7,7 @@ import { formatMoney } from "../../lib/currency";
 import { ArrowLeft } from "../landing/icons";
 import PayButton from "../pay-button";
 import BookingView, { type Person, type ViewBooking } from "./booking-view";
+import CancelBooking from "./cancel-booking";
 import styles from "./booking-details.module.css";
 
 // GET /bookings/mine/:bookingId
@@ -87,6 +88,9 @@ export default function BookingDetails({ bookingId }: { bookingId: string }) {
                     onSettled={() => setVersion((v) => v + 1)}
                 />
             )}
-        />
+        >
+            {/* Under the page: cancel, with the 48-hour refund rule */}
+            <CancelBooking booking={b} onCancelled={() => setVersion((v) => v + 1)}/>
+        </BookingView>
     );
 }

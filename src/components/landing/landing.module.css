@@ -8,13 +8,13 @@
     --muted: #777777;
     --placeholder: #888888;
     --pink: #f3e4f1;
-    --shade: #f3e4f1;
+    --shade: #fffbf2;
     --line: #dddddd;
     --card-shadow: 0 6px 20px rgba(20, 20, 20, 0.08);
 
     font-family: var(--font-inter), "Inter", system-ui, sans-serif;
     color: var(--ink);
-    background: #fff;
+    background: #fcfcfc;
     overflow-x: hidden;
 }
 
@@ -82,9 +82,9 @@
     padding: 56px 0;
 }
 
-/* The hero and every other section after it: a light purple band at the top, faded to white about 60% of the way down */
+/* The hero and every other section after it: the page's own background, no band */
 .tinted {
-    background: linear-gradient(180deg, var(--shade) 0%, #fff 60%);
+    background: none;
 }
 
 /* Buttons */
@@ -742,7 +742,7 @@
 /* Process */
 
 .process {
-    background: linear-gradient(180deg, #fae8fc 0%, #fff 41.69%);
+    background: none;
 }
 
 .processIntro {

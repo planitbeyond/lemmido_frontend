@@ -6,8 +6,9 @@ import { formatMoney } from "../../lib/currency";
 import { LOCATION_STALE_MS, useHelperLocation, type Live } from "../../lib/use-helper-location";
 import { ArrowLeft, Phone, WhatsApp } from "../landing/icons";
 import { WHATSAPP_URL } from "../landing/site-header";
-import { PhoneIcon } from "./dashboard-icons";
 import TrackingMap, { type Heading } from "./tracking-map";
+import CustomerCard from "./customer-card";
+import { BookingStatusBlock, LiveProgressBlock } from "./status-blocks";
 import styles from "./booking-details.module.css";
 
 // The booking page the customer sees, also used by the helper and admin portals so all
@@ -24,6 +25,9 @@ export type ViewBooking = {
     serviceType: string;
     companionPurpose: string | null;
     vehicleSource: string | null;
+    // A driver bringing the customer back; and which way an airport transfer goes
+    roundTrip?: boolean;
+    airportDirection?: string | null;
     description: string | null;
     pickup: string | null;
     destination: string;
@@ -49,9 +53,24 @@ export type ViewBooking = {
     paymentStatus?: string;
     denialReason?: string | null;
     cancellationReason?: string | null;
+    // For the booking status block: how it's approved, when it was booked or cancelled,
+    // and any money going back to the customer
+    approvalMode?: string | null;
+    createdAt?: string | null;
+    cancelledAt?: string | null;
+    refund?: "refunded" | "returned" | "due" | null;
+    // Where the job ends (staff only), for the helper's last navigation leg
+    base?: { lat: number; lng: number } | null;
 };
 
-export type Person = { name: string | null; phoneNumber: string | null; email?: string | null };
+export type Person = {
+    name: string | null;
+    phoneNumber: string | null;
+    email?: string | null;
+    // The customer's ISO country code and photo, for their card (staff only)
+    country?: string | null;
+    image?: string | null;
+};
 
 export type { Live } from "../../lib/use-helper-location";
 
@@ -111,10 +130,6 @@ function ago(ms: number) {
     return `${Math.round(s / 60)} min ago`;
 }
 
-function initials(name: string | null) {
-    return (name ?? "?").split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("");
-}
-
 // Ticks every few seconds, for "updated 12s ago"
 function useNow(intervalMs: number) {
     const [now, setNow] = useState<number | null>(null);
@@ -125,43 +140,6 @@ function useNow(intervalMs: number) {
         return () => clearInterval(id);
     }, [intervalMs]);
     return now;
-}
-
-type Step = { label: string; detail?: string; state: "done" | "current" | "todo" };
-
-// What the "Confirmed" step says while the booking waits on someone
-function awaitingText(status: string, viewer: Viewer) {
-    const customer = viewer === "customer";
-    switch (status) {
-        case "awaiting_payment": return customer ? "Waiting for payment" : "Waiting for the customer to pay";
-        case "pending_approval": return customer ? "Our team is checking the price" : "Waiting for an admin to price it";
-        case "quoted": return customer ? "Your quote is ready to accept" : "Quote sent to the customer";
-        case "accepted": return "Quote accepted, waiting for payment";
-        default: return undefined;
-    }
-}
-
-// Booked → confirmed → helper assigned → each step the helper marks (on the way,
-// arrived… completed), with when it happened
-function timeline(b: ViewBooking, hasHelper: boolean, viewer: Viewer): Step[] {
-    const confirmed = b.approvalStatus === "confirmed";
-    const current = b.stages.findIndex((s) => s.key === b.jobStage);
-    const steps: { label: string; detail?: string; done: boolean }[] = [
-        { label: "Booked", done: true },
-        { label: "Confirmed", detail: confirmed ? "Paid and confirmed" : awaitingText(b.approvalStatus, viewer), done: confirmed },
-        { label: "Helper assigned", detail: hasHelper ? undefined : "A verified helper is assigned once it's confirmed", done: hasHelper },
-        ...b.stages.map((s, i) => ({
-            label: s.label,
-            detail: s.at
-                ? formatWhen(s.at)
-                : i <= current ? "Skipped"
-                : i === current + 1 && b.jobStatus === "running_over" ? "Running over time"
-                : undefined,
-            done: i <= current,
-        })),
-    ];
-    const firstTodo = steps.findIndex((s) => !s.done);
-    return steps.map((s, i) => ({ label: s.label, detail: s.detail, state: s.done ? "done" : i === firstTodo ? "current" : "todo" }));
 }
 
 // Where the helper is heading at their current step, for the map's live route:
@@ -184,29 +162,33 @@ function liveTarget(b: ViewBooking, closed: boolean): Heading {
     }
 }
 
-// Where the helper's next stop is, for their "Start navigation" button: like the live
-// route, but also while they wait at a stop, pointing at where they go next
-function nextStop(b: ViewBooking, closed: boolean): { address: string; label: string } | null {
-    if (closed || b.jobStatus === "completed") return null;
-    const pickup = b.pickup ? { address: b.pickup, label: "pickup" } : null;
-    const destination = { address: b.destination, label: "destination" };
-    // Driver and companion jobs come back; airport transfers and property jobs don't
-    const comesBack = b.stages.some((s) => s.key === "heading_back");
-    switch (b.jobStage) {
-        case null:
-        case "on_the_way":
-            return pickup ?? destination;
-        case "arrived":
-            // At the property there's nowhere further to go
-            return pickup ? destination : null;
-        case "picked_up":
-            return destination;
-        case "at_destination":
-        case "heading_back":
-            return comesBack && b.pickup ? { address: b.pickup, label: "home" } : null;
-        default:
-            return null;
+// The helper's drive, leg by leg, for their "Start navigation" button and the route
+// strip under it: to the pickup (or the property), on to the destination, back home
+// with the customer (driver and companion jobs), and finally back to base. Each leg is
+// done once the step that ends it is marked: arriving at a stop, or finishing the job.
+export type RouteLeg = { label: string; url: string; done: boolean };
+
+function routeLegs(b: ViewBooking, closed: boolean): RouteLeg[] {
+    if (closed || b.jobStatus === "completed") return [];
+    const reached = b.stages.findIndex((s) => s.key === b.jobStage);
+    const has = (key: string) => b.stages.some((s) => s.key === key);
+    // Done once `stage` (or a later step) is marked; a missing step never ends a leg
+    const doneAt = (stage: string) => {
+        const i = b.stages.findIndex((s) => s.key === stage);
+        return i >= 0 && reached >= i;
+    };
+    const legs: RouteLeg[] = [];
+    if (b.pickup) {
+        legs.push({ label: "pickup", url: navigationUrl(b.pickup), done: doneAt("arrived") });
+        // Driver and companion wait at the destination; airport transfers drop off there
+        legs.push({ label: "destination", url: navigationUrl(b.destination), done: doneAt(has("at_destination") ? "at_destination" : "dropped_off") });
+        if (has("heading_back")) legs.push({ label: "home", url: navigationUrl(b.pickup), done: doneAt("dropped_off") });
+    } else {
+        // A property job: the property is the only stop
+        legs.push({ label: "property", url: navigationUrl(b.destination), done: doneAt("arrived") });
     }
+    if (b.base) legs.push({ label: "base", url: navigationUrl(`${b.base.lat},${b.base.lng}`), done: false });
+    return legs;
 }
 
 // Google Maps' universal link for driving directions: on a phone it opens the Google
@@ -240,8 +222,8 @@ type DescriptionField = (typeof DESCRIPTION_LABELS)[number];
 
 const WHO_FOR: Record<Viewer, Record<string, string>> = {
     customer: { "My Self": "Yourself", "My Parents": "Your parents", "Someone Else": "Someone else" },
-    helper: { "My Self": "The customer", "My Parents": "The customer's parents", "Someone Else": "Someone else" },
-    admin: { "My Self": "The customer", "My Parents": "The customer's parents", "Someone Else": "Someone else" },
+    helper: { "My Self": "Self", "My Parents": "Parent", "Someone Else": "Others" },
+    admin: { "My Self": "Self", "My Parents": "Parent", "Someone Else": "Others" },
 };
 
 function readDescription(description: string | null, viewer: Viewer) {
@@ -261,7 +243,8 @@ function readDescription(description: string | null, viewer: Viewer) {
     const whoFor = fields["Booking for"];
     return {
         whoFor: whoFor ? WHO_FOR[viewer][whoFor] ?? whoFor : null,
-        name: name ? (gender ? `${name} (${gender})` : name) : null,
+        name,
+        gender,
         phone,
         pickupLandmark: fields["Pickup landmark"] || null,
         dropLandmark: fields["Drop landmark"] || null,
@@ -345,25 +328,47 @@ function Schedule({ booking: b, viewer, closed }: { booking: ViewBooking; viewer
 }
 
 // A person with a call button: the helper, or for staff the customer too
-function PersonRow({ person, title, subtitle, extra }: { person: Person; title: string; subtitle?: string; extra?: ReactNode }) {
+// What kind of service, for the "Service for" block: "Driver · Round trip",
+// "Hospital visit", "Airport transfer · To the airport"…
+function serviceTypeLabel(b: ViewBooking): string {
+    switch (b.serviceType) {
+        case "driver":
+            return `Driver · ${b.roundTrip || b.vehicleSource === "customer" ? "Round trip" : "One way"}`;
+        case "companion": {
+            const purpose = b.companionPurpose && b.companionPurpose !== "other" ? PURPOSES[b.companionPurpose] : null;
+            return purpose ? `${purpose} visit` : "Companion visit";
+        }
+        case "airport_transfer":
+            return b.airportDirection === "from_airport"
+                ? "Airport transfer · From the airport"
+                : b.airportDirection === "to_airport" ? "Airport transfer · To the airport" : "Airport transfer";
+        default:
+            return SERVICE_NAMES[b.serviceType] ?? b.serviceType;
+    }
+}
+
+// The city from an address: Google's addresses end "…, City, State [PIN], Country", so
+// it's the part before the state ("Elamakkara, Kochi, Keralam, India" → "Kochi").
+// A short address gives its first part.
+function cityOf(address: string | null): string | null {
+    const parts = (address ?? "").split(",").map((p) => p.trim()).filter(Boolean);
+    if (parts.length === 0) return null;
+    return parts.length >= 3 ? parts[parts.length - 3]! : parts[0]!;
+}
+
+// A small ♀ / ♂ next to the gender; nothing for anything else
+function GenderIcon({ gender }: { gender: string }) {
+    const g = gender.toLowerCase();
+    if (g !== "male" && g !== "female") return null;
     return (
-        <div className={styles.helper}>
-            <span className={styles.avatar} aria-hidden="true">{initials(person.name)}</span>
-            <div className={styles.helperText}>
-                <strong>{person.name ?? title}</strong>
-                {person.phoneNumber && <span>{person.phoneNumber}</span>}
-                {person.email && <span>{person.email}</span>}
-                {subtitle && <span className={styles.verified}>{subtitle}</span>}
-                {extra}
-            </div>
-            {person.phoneNumber && (
-                <a href={`tel:${person.phoneNumber}`} className={styles.callButton} aria-label={`Call ${person.name ?? title}`}>
-                    <Phone size={16}/>
-                </a>
-            )}
-        </div>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+            {g === "female"
+                ? <><circle cx="12" cy="9" r="6"/><path d="M12 15v7M9 19h6"/></>
+                : <><circle cx="10" cy="14" r="6"/><path d="M14.5 9.5 20 4M15 4h5v5"/></>}
+        </svg>
     );
 }
+
 
 export default function BookingView({
     viewer,
@@ -385,7 +390,6 @@ export default function BookingView({
     const service = SERVICE_NAMES[b.serviceType] ?? b.serviceType;
     const role = b.serviceType === "driver" ? "driver" : "companion";
     const liveFresh = live !== null && now !== null && now - live.timestamp < LOCATION_STALE_MS;
-    const steps = timeline(b, helper !== null, viewer);
     const closed = closedText(b.approvalStatus, viewer);
     const showPrice = viewer !== "helper";
 
@@ -399,10 +403,9 @@ export default function BookingView({
     else liveLine = watched.connected
         ? `${viewer === "customer" ? `Your ${role}` : "The helper"} will share their location when they set out.`
         : "Connecting to live tracking…";
-    // The helper card leaves out the waiting message; the map's bar still shows it
-    const waitingForLocation = viewer !== "helper" && Boolean(helper && trackingToken && !live);
 
     const about = readDescription(b.description, viewer);
+    const pickupCity = cityOf(b.pickup ?? b.destination);
     // Live: the job has started, or it's confirmed and we're inside its booked time
     const happeningNow =
         !closed &&
@@ -411,16 +414,25 @@ export default function BookingView({
             b.jobStatus === "running_over" ||
             (b.approvalStatus === "confirmed" && now !== null && now >= Date.parse(b.dateTime) && now <= Date.parse(b.expectedEndAt ?? b.endsAt)));
 
-    const liveStatus = !waitingForLocation && (
-        <span className={liveFresh ? styles.liveOn : styles.muted}>
-            {liveFresh && <span className={styles.liveDot} aria-hidden="true"/>}
-            {liveLine}
-        </span>
-    );
-
-    // Only the helper drives; everyone else just watches
-    const stop = viewer === "helper" ? nextStop(b, Boolean(closed)) : null;
-    const navigation = stop ? { url: navigationUrl(stop.address), label: stop.label } : null;
+    // Only the helper drives; everyone else just watches. The button points at the first
+    // leg not yet done, and moves on to the next as soon as one is opened in Google Maps
+    // (the helper marks the step on arrival, which keeps it there).
+    const legs = viewer === "helper" ? routeLegs(b, Boolean(closed)) : [];
+    const firstOpen = legs.findIndex((l) => !l.done);
+    const [opened, setOpened] = useState<{ stage: string | null; leg: number } | null>(null);
+    const openedLeg = opened && opened.stage === b.jobStage ? opened.leg : -1;
+    const activeLeg = firstOpen < 0 ? -1 : Math.min(Math.max(firstOpen, openedLeg + 1), legs.length - 1);
+    const navigation = activeLeg >= 0
+        ? {
+            url: legs[activeLeg]!.url,
+            label: legs[activeLeg]!.label,
+            legs: legs.map((l, i) => ({ ...l, state: l.done ? ("done" as const) : i === activeLeg ? ("current" as const) : ("todo" as const) })),
+            onOpen: (label: string) => {
+                const i = legs.findIndex((l) => l.label === label);
+                if (i >= 0) setOpened({ stage: b.jobStage, leg: i });
+            },
+        }
+        : null;
 
     return (
         <div className={viewer === "customer" ? styles.page : `${styles.page} ${styles.embedded}`}>
@@ -462,12 +474,19 @@ export default function BookingView({
 
                 <div className={styles.grid}>
                     <div className={styles.stack}>
-                        {viewer !== "helper" && (
+                        {viewer !== "helper" && helper && (
+                            // The helper, in the same card the helper sees the customer in. Live
+                            // location is only on the map above.
+                            <CustomerCard
+                                customer={helper}
+                                title={viewer === "customer" ? `Your ${role}` : "Helper"}
+                                badge={`Verified Lemmido ${role}`}
+                                headingId="helper-heading"
+                            />
+                        )}
+                        {viewer !== "helper" && !helper && (
                             <section className={`${styles.card} ${styles.tinted}`} aria-labelledby="helper-heading">
                                 <h2 id="helper-heading">{viewer === "customer" ? `Your ${role}` : "Helper"}</h2>
-                                {helper && (
-                                    <PersonRow person={helper} title="Helper" subtitle={`Verified Lemmido ${role}`} extra={liveStatus}/>
-                                )}
                                 {!helper && !closed && viewer === "customer" && (
                                     // A blurred stand-in for the helper until one is assigned
                                     <div className={`${styles.helper} ${styles.blurred}`} aria-hidden="true">
@@ -488,51 +507,73 @@ export default function BookingView({
                         )}
 
                         {viewer !== "customer" && customer && (
-                            <section className={`${styles.card} ${styles.tinted}`} aria-labelledby="customer-heading">
-                                <h2 id="customer-heading">Customer</h2>
-                                <PersonRow person={customer} title="Customer" extra={viewer === "helper" ? liveStatus : undefined}/>
-                            </section>
+                            <CustomerCard customer={customer}/>
                         )}
 
-                        <section className={`${styles.card} ${styles.tinted}`} aria-labelledby="status-heading">
-                            <h2 id="status-heading">Progress</h2>
-                            <ol className={styles.timeline}>
-                                {steps.map((s) => (
-                                    <li key={s.label} className={styles[s.state]}>
-                                        <span className={styles.dot} aria-hidden="true">
-                                            {s.state === "done" && (
-                                                <svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6.5 5 9l5-6" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                                            )}
-                                        </span>
-                                        <div>
-                                            <strong>{s.label}</strong>
-                                            {s.detail && <span>{s.detail}</span>}
-                                        </div>
-                                    </li>
-                                ))}
-                            </ol>
-                            {statusActions}
-                        </section>
+                        {/* How the booking got confirmed, then the helper's steps on the day */}
+                        <BookingStatusBlock
+                            booking={b}
+                            hasHelper={helper !== null}
+                            viewer={viewer}
+                            cardClassName={styles.card}
+                        />
+                        {(!closed || b.stages.some((st) => st.at)) && (
+                            <LiveProgressBlock booking={b} cardClassName={styles.card}>
+                                {statusActions}
+                            </LiveProgressBlock>
+                        )}
                     </div>
 
                     <div className={styles.stack}>
                         <Schedule booking={b} viewer={viewer} closed={Boolean(closed)}/>
 
                         {(about.name || about.whoFor) && (
-                            <section className={`${styles.card} ${styles.tinted}`} aria-labelledby="service-for-heading">
-                                <div>
-                                    <p className={styles.eyebrow}>Service for</p>
-                                    <h2 id="service-for-heading" className={styles.personName}>{about.name ?? "Not given"}</h2>
-                                    {about.whoFor && <p className={styles.subhead}>{about.whoFor}</p>}
+                            // White, with a pink edge and glow: who the service is for, their
+                            // gender and who they are to the customer, and how to reach them
+                            <section className={`${styles.card} ${styles.serviceFor}`} aria-labelledby="service-for-heading">
+                                <div className={styles.serviceForHead}>
+                                    <div>
+                                        <p className={styles.serviceForLabel}>Service for</p>
+                                        <h2 id="service-for-heading" className={styles.personName}>{about.name ?? "Not given"}</h2>
+                                        {(about.gender || about.whoFor || pickupCity) && (
+                                            <p className={styles.personMeta}>
+                                                {about.gender && (
+                                                    <span>
+                                                        <GenderIcon gender={about.gender}/>
+                                                        {about.gender}
+                                                    </span>
+                                                )}
+                                                {about.gender && about.whoFor && <span aria-hidden="true">·</span>}
+                                                {about.whoFor && <span>{about.whoFor}</span>}
+                                                {(about.gender || about.whoFor) && pickupCity && <span aria-hidden="true">·</span>}
+                                                {/* Where they're picked up (the property, for a property job) */}
+                                                {pickupCity && <strong className={styles.personCity}>{pickupCity}</strong>}
+                                            </p>
+                                        )}
+                                    </div>
+                                    {about.phone && (
+                                        <div className={styles.contactButtons}>
+                                            <a
+                                                href={`https://wa.me/${about.phone.replace(/\D/g, "")}`}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className={styles.whatsappButton}
+                                                aria-label={`WhatsApp ${about.name ?? "them"} on ${about.phone}`}
+                                            >
+                                                <WhatsApp size={18}/>
+                                            </a>
+                                            <a
+                                                href={`tel:${about.phone.replace(/[^\d+]/g, "")}`}
+                                                className={styles.callButton}
+                                                aria-label={`Call ${about.name ?? "them"} on ${about.phone}`}
+                                            >
+                                                <Phone size={16}/>
+                                            </a>
+                                        </div>
+                                    )}
                                 </div>
-                                {about.phone && (
-                                    <ul className={styles.contactList}>
-                                        <li>
-                                            <PhoneIcon size={18}/>
-                                            <a href={`tel:${about.phone.replace(/\s/g, "")}`}>{about.phone}</a>
-                                        </li>
-                                    </ul>
-                                )}
+                                {about.phone && <p className={styles.personPhone}>{about.phone}</p>}
+                                <p className={styles.serviceType}>{serviceTypeLabel(b)}</p>
                             </section>
                         )}
 
