@@ -4,13 +4,15 @@
 // an invite), and editing, deactivating or deleting one. The backend routes are
 // /admin/helpers (lemmido_backend apps/api/src/routes/admin-helpers.ts).
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { AdminAlert } from "../../lib/admin-api";
+import type { AdminAlert, BookingRow } from "../../lib/admin-api";
+import { bookingHref, type TimelineOrigin } from "../../lib/admin-navigation";
 import { HELPER_SKILLS, skillLabel } from "../staff/helper-skills";
 import { staffApi } from "../staff/staff-api";
-import { AdminShell, formatWhen, NoticeBar, Pill, useAdminData, type Notice } from "./admin-shared";
+import { AdminBackLink, AdminShell, formatWhen, NoticeBar, Pill, serviceTitle, statusOf, useAdminData, type Notice } from "./admin-shared";
+import { ChevronRightIcon, SearchIcon } from "../dashboard/dashboard-icons";
 import base from "../dashboard/dashboard.module.css";
 import styles from "./admin.module.css";
 import own from "./admin-helpers.module.css";
@@ -50,7 +52,7 @@ function HelpersShell({ adminName, back, children }: { adminName: string; back: 
     const alerts = useAdminData<{ alerts: AdminAlert[] }>("/alerts");
     return (
         <AdminShell adminName={adminName} alertCount={alerts.data?.alerts.length}>
-            <Link href={back.href} className={styles.link}>← {back.label}</Link>
+            <AdminBackLink href={back.href} label={`Back to ${back.label}`}/>
             {children}
         </AdminShell>
     );
@@ -67,67 +69,101 @@ function StatusPill({ helper }: { helper: AdminHelper }) {
 // ---- /admin/helpers: everyone, and the way to add one
 
 export function AdminHelpers({ adminName }: { adminName: string }) {
-    const { data, error } = useAdminData<{ helpers: AdminHelper[] }>("/helpers");
+    const { data, error, reload } = useAdminData<{ helpers: AdminHelper[] }>("/helpers");
     const [query, setQuery] = useState("");
-    const helpers = data?.helpers;
-    const q = query.trim().toLowerCase();
-    const shown = helpers?.filter((h) => !q || [h.name, h.email, h.phoneNumber ?? ""].some((v) => v.toLowerCase().includes(q)));
-    const active = helpers?.filter((h) => !h.deactivatedAt).length;
+    const [status, setStatus] = useState("All");
+    const helpers = data?.helpers ?? [];
+    const active = helpers.filter((h) => !h.deactivatedAt).length;
+    const counts = { All: helpers.length, Active: active, Deactivated: helpers.length - active };
+    const term = query.trim().toLowerCase();
+    const shown = helpers.filter((h) => {
+        if (status !== "All" && status !== (h.deactivatedAt ? "Deactivated" : "Active")) return false;
+        if (!term) return true;
+        return [h.name, h.email, h.phoneNumber, h.profile?.location, ...(h.profile?.skills.map(skillLabel) ?? [])]
+            .some((value) => value?.toLowerCase().includes(term));
+    });
 
     return (
         <HelpersShell adminName={adminName} back={{ href: "/admin", label: "Admin dashboard" }}>
-            <section className={`${base.greeting} ${styles.dashboardHeading}`}>
-                <div>
-                    <h1>Helpers</h1>
-                    {helpers && <p>{active} active · {helpers.length - active!} deactivated</p>}
+            <header className={base.greeting}>
+                <h1>Helpers</h1>
+                <Link href={HELPERS_HREF + "/new"} className={base.btnRed}>
+                    <span aria-hidden="true" className={own.plus}>+</span> Add helper
+                </Link>
+            </header>
+            {error && (
+                <div className={styles.actions} role="alert">
+                    <p className={styles.noticeBad}>{error}</p>
+                    <button className={base.btnOutline} onClick={reload}>Try again</button>
                 </div>
-                <div className={styles.dashboardTools}>
-                    <div className={styles.search} role="search" aria-label="Helpers">
-                        <label htmlFor="helper-search" className={base.srOnly}>Search helpers</label>
-                        <div className={styles.searchField}>
-                            <input id="helper-search" type="search" placeholder="Name, email or phone" value={query} onChange={(e) => setQuery(e.target.value)}/>
+            )}
+            {!data && !error && <p className={base.muted} role="status">Loading helpers&hellip;</p>}
+            {data && (
+                <section className={own.directory} aria-label="Helper directory">
+                    <div className={own.toolbar}>
+                        <div className={own.filters} role="group" aria-label="Account status">
+                            {Object.entries(counts).map(([label, count]) => (
+                                <button key={label} aria-pressed={status === label} onClick={() => setStatus(label)}>
+                                    {label} <span>{count}</span>
+                                </button>
+                            ))}
+                        </div>
+                        <div className={styles.searchField} role="search">
+                            <SearchIcon size={17}/>
+                            <input type="search" aria-label="Search by name, email, phone, location or skill"
+                                placeholder="Search helpers, skills or location" value={query} onChange={(e) => setQuery(e.target.value)}/>
+                            {query && <button onClick={() => setQuery("")}>Clear</button>}
                         </div>
                     </div>
-                    <Link href={`${HELPERS_HREF}/new`} className={base.btnRed}>Add helper</Link>
-                </div>
-            </section>
-
-            {error && <p className={`${styles.notice} ${styles.noticeBad}`} role="alert">{error}</p>}
-            <section className={base.card} aria-labelledby="helpers-heading">
-                <div className={base.cardHead}>
-                    <h2 id="helpers-heading" className={base.cardTitle}>All helpers</h2>
-                    {shown && <span className={base.count}>{shown.length}</span>}
-                </div>
-                {!helpers && !error && <p className={base.muted} role="status">Loading helpers…</p>}
-                {helpers?.length === 0 && <p className={base.muted}>No helpers yet. Add one to send them an invite.</p>}
-                {helpers && helpers.length > 0 && shown?.length === 0 && <p className={base.muted}>No helper matches your search.</p>}
-                {shown && shown.length > 0 && (
-                    <ul className={own.list}>
-                        {shown.map((h) => (
-                            <li key={h.id}>
-                                <Link href={helperHref(h.id)} className={own.row}>
-                                    <span className={own.avatar} aria-hidden="true">{initials(h.name)}</span>
-                                    <span className={own.rowMain}>
-                                        <span className={own.rowTitle}>{h.name}</span>
-                                        <span className={own.rowMeta}>{[h.email, h.phoneNumber].filter(Boolean).join(" · ")}</span>
-                                        {h.profile?.skills.length ? (
-                                            <span className={own.tags}>
-                                                {h.profile.skills.map((s) => <span key={s} className={own.tag}>{skillLabel(s)}</span>)}
+                    <span className={base.srOnly} role="status">{shown.length} helpers shown</span>
+                    {helpers.length === 0 ? (
+                        <p className={own.empty}>No helpers yet. Select Add helper to send the first invite.</p>
+                    ) : shown.length === 0 ? (
+                        <div className={own.empty}>
+                            <p>No helpers match these filters.</p>
+                            <button className={base.btnOutline} onClick={() => {
+                                setQuery("");
+                                setStatus("All");
+                            }}>Clear filters</button>
+                        </div>
+                    ) : (
+                        <>
+                            <div className={own.columns} aria-hidden="true">
+                                <span>Helper</span><span>Contact</span><span>Skills</span><span>Upcoming jobs</span><span>Status</span>
+                            </div>
+                            <ul>
+                                {shown.map((h) => (
+                                    <li key={h.id}>
+                                        <Link href={helperHref(h.id)} className={own.row}>
+                                            <span className={own.identity}>
+                                                <span className={own.avatar} aria-hidden="true">{initials(h.name)}</span>
+                                                <span className={own.rowMain}>
+                                                    <strong className={own.rowTitle}>{h.name}</strong>
+                                                    {h.profile?.location && <span>{h.profile.location}</span>}
+                                                </span>
                                             </span>
-                                        ) : null}
-                                    </span>
-                                    <span className={own.rowSide}>
-                                        <StatusPill helper={h}/>
-                                        {h.upcomingJobs > 0 && (
-                                            <span className={own.rowMeta}>{h.upcomingJobs} upcoming job{h.upcomingJobs === 1 ? "" : "s"}</span>
-                                        )}
-                                    </span>
-                                </Link>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </section>
+                                            <span className={own.contact}>
+                                                <span>{h.email}</span>
+                                                <span>{h.phoneNumber}</span>
+                                            </span>
+                                            <span className={own.tags}>
+                                                {h.profile?.skills.length ? h.profile.skills.map((skill) => (
+                                                    <span key={skill} className={own.tag}>{skillLabel(skill)}</span>
+                                                )) : <span className={own.noSkills}>No skills listed</span>}
+                                            </span>
+                                            <span className={own.jobs}>
+                                                {h.upcomingJobs} <span>upcoming {h.upcomingJobs === 1 ? "job" : "jobs"}</span>
+                                            </span>
+                                            <span className={own.status}><StatusPill helper={h}/></span>
+                                            <ChevronRightIcon size={17} className={own.arrow}/>
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        </>
+                    )}
+                </section>
+            )}
         </HelpersShell>
     );
 }
@@ -162,21 +198,22 @@ export function NewHelper({ adminName }: { adminName: string }) {
             <section className={base.greeting}>
                 <div>
                     <h1>Add helper</h1>
-                    <p>They&apos;ll get an email with a temporary password, then sign in at /helper/login and choose their own.</p>
+                    <p>We&apos;ll email the helper a temporary password to use on their first sign-in.</p>
                 </div>
             </section>
             <NoticeBar notice={notice}/>
             <form className={own.stack} onSubmit={handleSubmit}>
                 <section className={base.card} aria-labelledby="login-heading">
-                    <h2 id="login-heading" className={base.cardTitle}>Login</h2>
+                    <h2 id="login-heading" className={base.cardTitle}>Contact details</h2>
                     <div className={own.grid}>
                         <TextField label="Full name" name="name" required maxLength={150} autoComplete="off"/>
-                        <TextField label="Email" name="email" type="email" required autoComplete="off" hint="They sign in with it; the invite is sent here"/>
-                        <PhoneField hint="Needed when a job runs over"/>
+                        <TextField label="Email" name="email" type="email" required autoComplete="off" hint="Used for sign-in and the invitation"/>
+                        <PhoneField hint="Include the country code, e.g. +919876543210"/>
                     </div>
                 </section>
                 <ProfileCard/>
-                <div className={styles.actions}>
+                <div className={own.submit}>
+                    <Link className={base.btnOutline} href={HELPERS_HREF}>Cancel</Link>
                     <button type="submit" className={base.btnRed} disabled={busy}>{busy ? "Adding…" : "Add helper and send invite"}</button>
                 </div>
             </form>
@@ -186,7 +223,12 @@ export function NewHelper({ adminName }: { adminName: string }) {
 
 // ---- /admin/helpers/[id]
 
-export function EditHelper({ adminName, helperId, invited }: { adminName: string; helperId: string; invited: boolean }) {
+export function EditHelper({ adminName, helperId, invited, timeline }: {
+    adminName: string;
+    helperId: string;
+    invited: boolean;
+    timeline?: TimelineOrigin;
+}) {
     const router = useRouter();
     const [helper, setHelper] = useState<AdminHelper | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -269,31 +311,34 @@ export function EditHelper({ adminName, helperId, invited }: { adminName: string
             </section>
             <NoticeBar notice={notice}/>
 
+            <HelperTimeline key={JSON.stringify(timeline) ?? helper.id} helperId={helper.id} origin={timeline}/>
+
             {/* Keyed by the saved helper, so the fields show what the server kept */}
             <form key={JSON.stringify(helper)} className={own.stack} onSubmit={handleSave}>
                 <section className={base.card} aria-labelledby="login-heading">
-                    <h2 id="login-heading" className={base.cardTitle}>Login</h2>
+                    <h2 id="login-heading" className={base.cardTitle}>Contact details</h2>
                     <div className={own.grid}>
                         <TextField label="Full name" name="name" required maxLength={150} defaultValue={helper.name}/>
-                        <TextField label="Email" name="email_readonly" readOnly defaultValue={helper.email} hint="Can't be changed here"/>
+                        <TextField label="Email" name="email" type="email" disabled value={helper.email} hint="Can't be changed here"/>
                         <PhoneField defaultValue={helper.phoneNumber ?? ""}/>
                     </div>
                 </section>
                 <ProfileCard helper={helper}/>
-                <div className={styles.actions}>
+                <div className={own.submit}>
+                    <Link className={base.btnOutline} href={HELPERS_HREF}>Cancel</Link>
                     <button type="submit" className={base.btnRed} disabled={busy}>{busy ? "Saving…" : "Save changes"}</button>
                 </div>
             </form>
 
             <section className={base.card} aria-labelledby="account-heading">
                 <div className={base.cardHead}>
-                    <h2 id="account-heading" className={base.cardTitle}>Account</h2>
+                    <h2 id="account-heading" className={base.cardTitle}>Account access</h2>
                     <span className={base.muted}>
                         {helper.upcomingJobs > 0 ? `${helper.upcomingJobs} upcoming job${helper.upcomingJobs === 1 ? "" : "s"}` : "No upcoming jobs"}
                     </span>
                 </div>
-                {helper.upcomingJobs > 0 && !helper.deactivatedAt && (
-                    <p className={base.muted}>Move their upcoming jobs to another helper before deactivating.</p>
+                {helper.upcomingJobs > 0 && (
+                    <p className={base.muted}>Move their upcoming jobs to another helper before deactivating or removing this helper.</p>
                 )}
                 <div className={styles.actions}>
                     {!helper.deactivatedAt && helper.profile?.cognitoUsername && (
@@ -306,9 +351,9 @@ export function EditHelper({ adminName, helperId, invited }: { adminName: string
                             Reactivate
                         </button>
                     ) : (
-                        <button type="button" className={base.btnOutline} disabled={busy} onClick={() => setAsking("deactivate")}>Deactivate</button>
+                        <button type="button" className={base.btnOutline} disabled={busy || helper.upcomingJobs > 0} onClick={() => setAsking("deactivate")}>Deactivate</button>
                     )}
-                    <button type="button" className={`${base.btnOutline} ${own.danger}`} disabled={busy} onClick={() => setAsking("delete")}>
+                    <button type="button" className={`${base.btnOutline} ${own.danger}`} disabled={busy || helper.upcomingJobs > 0} onClick={() => setAsking("delete")}>
                         {helper.customerAccount ? "Remove helper role" : "Delete helper"}
                     </button>
                 </div>
@@ -319,7 +364,7 @@ export function EditHelper({ adminName, helperId, invited }: { adminName: string
                             {asking === "deactivate"
                                 ? `Deactivate ${helper.name}? They won't be able to sign in or be given new jobs.`
                                 : helper.customerAccount
-                                    ? `Remove ${helper.name} as a helper? Their customer account stays: they can still sign in and book.`
+                                    ? `Remove ${helper.name} as a helper? Their customer account stays active.`
                                     : `Delete ${helper.name}? Their helper account and login are removed for good.`}
                         </p>
                         <div className={styles.actions}>
@@ -346,23 +391,147 @@ export function EditHelper({ adminName, helperId, invited }: { adminName: string
     );
 }
 
+type TimelineJob = Pick<BookingRow, "bookingId" | "customerName" | "destination" | "serviceType" | "jobStatus" | "approvalStatus">
+    & { jobStartsAt: string; endsAt: string };
+
+const calendarDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" });
+const dayLabel = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", dateStyle: "full" });
+const clockLabel = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
+
+function timelineDates(first: number, last: number) {
+    const now = Date.now();
+    const day = (offset: number) => calendarDate.format(now + offset * 86400000);
+    return { from: day(first), to: day(last) };
+}
+
+function HelperTimeline({ helperId, origin }: { helperId: string; origin?: TimelineOrigin }) {
+    const [range, setRange] = useState(() => origin ? { from: origin.start, to: origin.end } : timelineDates(0, 6));
+    const list = useRef<HTMLOListElement>(null);
+    const selectedJob = useRef<HTMLAnchorElement>(null);
+    const restored = useRef(false);
+    const { from, to } = range;
+    const valid = from && to && from <= to;
+    const path = valid ? `/helpers/${encodeURIComponent(helperId)}/jobs?from=${from}&to=${to}` : null;
+    const { data, error, reload } = useAdminData<{ jobs: TimelineJob[] }>(path);
+
+    function rememberPosition(job: string) {
+        try {
+            sessionStorage.setItem("admin:timeline", JSON.stringify({
+                helperId, job, from, to, page: window.scrollY, offset: list.current?.scrollTop,
+            }));
+        } catch {
+            // The URL still identifies the job when browser storage is unavailable.
+        }
+    }
+
+    useLayoutEffect(() => {
+        if (!origin || !data || restored.current) return;
+        restored.current = true;
+        if (origin.start !== from || origin.end !== to) return;
+        const link = selectedJob.current;
+        if (!link || !list.current) {
+            document.getElementById("timeline-heading")?.scrollIntoView({ block: "center" });
+            return;
+        }
+        link.focus({ preventScroll: true });
+        try {
+            const saved = JSON.parse(sessionStorage.getItem("admin:timeline") ?? "null");
+            if (saved?.helperId === helperId && saved.job === origin.job && saved.from === from && saved.to === to) {
+                list.current.scrollTop = saved.offset;
+                window.scrollTo(0, saved.page);
+            }
+        } catch {
+            // Fall back to the selected row.
+        }
+        link.scrollIntoView({ block: "nearest" });
+    }, [origin, data, helperId, from, to]);
+
+    return (
+        <section className={base.card} aria-labelledby="timeline-heading">
+            <div className={own.timelineHead}>
+                <h2 className={base.cardTitle} id="timeline-heading">Job timeline</h2>
+                <div className={own.periods}>
+                    <button onClick={() => setRange(timelineDates(-6, 0))}>Last 7 days</button>
+                    <button onClick={() => setRange(timelineDates(0, 0))}>Today</button>
+                    <button onClick={() => setRange(timelineDates(0, 6))}>Next 7 days</button>
+                </div>
+            </div>
+            <div className={own.dates}>
+                <label className={styles.field}>From
+                    <input type="date" value={from} onChange={(e) => setRange({ ...range, from: e.target.value })}/>
+                </label>
+                <label className={styles.field}>To
+                    <input type="date" value={to} onChange={(e) => setRange({ ...range, to: e.target.value })}/>
+                </label>
+                <p className={base.muted} role="status">
+                    {data && valid && `${data.jobs.length} ${data.jobs.length === 1 ? "job" : "jobs"} · `}All times in IST
+                </p>
+            </div>
+            {!valid ? (
+                <p role="alert" className={styles.noticeBad}>{from && to ? "Choose an end date on or after the start date." : "Choose both dates."}</p>
+            ) : error ? (
+                <div role="alert" className={styles.actions}>
+                    <p>{error}</p>
+                    <button className={base.btnOutline} onClick={reload}>Try again</button>
+                </div>
+            ) : !data ? (
+                <p role="status" className={base.muted}>Loading jobs…</p>
+            ) : !data.jobs.length ? (
+                <p className={own.empty}>No jobs assigned for these dates.</p>
+            ) : (
+                <ol className={own.timeline} ref={list}>
+                    {data.jobs.map((job, index) => {
+                        const start = new Date(job.jobStartsAt);
+                        const end = new Date(job.endsAt);
+                        const previous = data.jobs[index - 1];
+                        const day = dayLabel.format(start);
+                        const status = statusOf(job.approvalStatus, job.jobStatus);
+                        return (
+                            <li key={job.bookingId}>
+                                {(!previous || day !== dayLabel.format(new Date(previous.jobStartsAt))) && <h3>{day}</h3>}
+                                <Link
+                                    className={own.job}
+                                    ref={job.bookingId === origin?.job ? selectedJob : undefined}
+                                    href={bookingHref(job.bookingId, { helperId, start: from, end: to, job: job.bookingId })}
+                                    onClick={() => rememberPosition(job.bookingId)}
+                                >
+                                    <span className={own.hours}>
+                                        {clockLabel.format(start)} – {clockLabel.format(end)}
+                                        {day !== dayLabel.format(end) && <small>Ends {dayLabel.format(end)}</small>}
+                                    </span>
+                                    <span className={own.rowMain}>
+                                        <strong className={own.rowTitle}>{serviceTitle(job.serviceType)}</strong>
+                                        {[job.customerName, job.destination].filter(Boolean).join(" · ")}
+                                    </span>
+                                    <Pill tone={status.tone}>{status.label}</Pill>
+                                    <ChevronRightIcon size={16}/>
+                                </Link>
+                            </li>
+                        );
+                    })}
+                </ol>
+            )}
+        </section>
+    );
+}
+
 // ---- The profile half of both forms
 
 function ProfileCard({ helper }: { helper?: AdminHelper }) {
     const p = helper?.profile;
     return (
         <section className={base.card} aria-labelledby="profile-heading">
-            <h2 id="profile-heading" className={base.cardTitle}>Profile</h2>
-            <p className={base.muted}>What the helper sees on their dashboard.</p>
+            <h2 id="profile-heading" className={base.cardTitle}>Helper profile</h2>
+            <p className={base.muted}>These details appear on the helper dashboard.</p>
             <div className={own.grid}>
                 <TextField label="Title" name="title" maxLength={80} defaultValue={p?.title ?? "Professional Helper"}/>
                 <TextField label="Location" name="location" maxLength={120} placeholder="Thiruvalla, Kerala" defaultValue={p?.location ?? ""}/>
-                <TextField label="Date of birth" name="date_of_birth" type="date" max={today()} defaultValue={p?.dateOfBirth ?? ""} hint="Their age is shown, not the date"/>
+                <TextField label="Date of birth" name="date_of_birth" type="date" max={today()} defaultValue={p?.dateOfBirth ?? ""} hint="Only the age appears on the dashboard"/>
                 <TextField label="Experience (years)" name="experience_years" type="number" min={0} max={80} defaultValue={p?.experienceYears ?? ""}/>
                 <TextField label="Languages" name="languages" placeholder="Malayalam, English, Hindi" defaultValue={p?.languages.join(", ") ?? ""} hint="Separate with commas" wide/>
                 <label className={`${styles.field} ${own.wide}`}>
                     <span>About</span>
-                    <textarea name="about" rows={4} maxLength={4000} defaultValue={p?.about ?? ""} placeholder="Their experience, what they're good at, how they work with families…"/>
+                    <textarea name="about" rows={3} maxLength={4000} defaultValue={p?.about ?? ""} placeholder="Their experience, what they're good at, how they work with families…"/>
                 </label>
                 <fieldset className={`${own.fieldset} ${own.wide}`}>
                     <legend>Skills &amp; services</legend>
@@ -410,7 +579,7 @@ function PhoneField({ hint, defaultValue }: { hint?: string; defaultValue?: stri
 function TextField({ label, hint, wide, ...input }: { label: string; hint?: string; wide?: boolean } & React.InputHTMLAttributes<HTMLInputElement>) {
     return (
         <label className={`${styles.field} ${wide ? own.wide : ""}`}>
-            <span>{label}</span>
+            <span>{label}{input.required && <span className={own.required} aria-hidden="true"> *</span>}</span>
             <input {...input}/>
             {hint && <small className={own.hint}>{hint}</small>}
         </label>

@@ -4,10 +4,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authClient } from "../../lib/auth-client";
 import { adminFetch, AdminApiError, type Helper } from "../../lib/admin-api";
-import { BellIcon, LogoutIcon } from "../dashboard/dashboard-icons";
+import { ArrowRightIcon, BellIcon, LogoutIcon } from "../dashboard/dashboard-icons";
 import base from "../dashboard/dashboard.module.css";
 import styles from "./admin.module.css";
 
@@ -268,6 +269,14 @@ export function formatWhen(iso: string) {
 }
 
 // ---------- Shell ----------
+
+export function AdminBackLink({ href, replace, label }: { href: string; replace?: boolean; label?: string }) {
+    return (
+        <Link href={href} replace={replace} className={styles.backLink} aria-label={label}>
+            <ArrowRightIcon size={15}/>Back
+        </Link>
+    );
+}
 
 export function AdminShell({
     adminName,
