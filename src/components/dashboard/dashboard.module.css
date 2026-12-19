@@ -125,6 +125,12 @@
     background: var(--red-soft);
 }
 
+/* The list the bookings card is showing */
+.navItem[aria-pressed="true"] {
+    background: var(--red);
+    color: #fff;
+}
+
 /* Main column */
 
 .main {
@@ -134,44 +140,12 @@
     min-width: 0;
 }
 
+/* The notifications bell, on the right */
 .topbar {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 16px;
-}
-
-.search {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    gap: 10px;
-    max-width: 640px;
-    height: 44px;
-    padding: 0 18px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: #fff;
-    box-shadow: var(--card-shadow);
-    color: var(--muted);
-}
-
-.search:focus-within {
-    border-color: var(--red);
-}
-
-.search input {
-    flex: 1;
-    min-width: 0;
-    border: none;
-    outline: none;
-    background: none;
-    color: var(--text);
-    font: inherit;
-    font-size: 14px;
-}
-
-.search input::placeholder {
-    color: #9a9da6;
 }
 
 .bell {
@@ -200,66 +174,96 @@
 
 /* Greeting */
 
+/* Date, greeting and the two clocks; "Book a Service" level with the clocks */
 .greeting {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
     gap: 16px;
 }
 
-.greeting h1 {
-    font-size: 24px;
-    font-weight: 600;
-    line-height: 1.2;
-    color: var(--ink);
-}
-
-.greeting p {
-    margin-top: 4px;
-    font-size: 13px;
-    color: var(--body);
-}
-
-.bookMenu {
-    position: relative;
-}
-
-.bookMenu summary {
-    list-style: none;
-}
-
-.bookMenu summary::-webkit-details-marker {
-    display: none;
-}
-
-.bookMenu ul {
-    position: absolute;
-    right: 0;
-    z-index: 10;
+.greetingText {
     display: flex;
     flex-direction: column;
-    min-width: 180px;
-    margin-top: 6px;
-    padding: 6px;
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    background: #fff;
-    box-shadow: 0 12px 30px rgba(43, 47, 68, 0.14);
+    gap: 6px;
+    min-width: 0;
 }
 
-.bookMenu a {
-    display: block;
-    padding: 8px 12px;
-    border-radius: 8px;
+.today {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.greeting h1 {
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
     color: var(--text);
-    font-size: 14px;
-    text-decoration: none;
 }
 
-.bookMenu a:hover {
-    background: var(--red-soft);
-    color: var(--red-dark);
+.greetingActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.greetingActions {
+    align-items: center;
+}
+
+/* WhatsApp: just the logo, white on a black circle, as tall as "Book a Service" */
+.whatsappBtn {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #1f1f1f;
+    color: #fff;
+    transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.whatsappBtn:hover,
+.whatsappBtn:focus-visible {
+    background: #000;
+    transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .whatsappBtn {
+        transition: none;
+    }
+
+    .whatsappBtn:hover,
+    .whatsappBtn:focus-visible {
+        transform: none;
+    }
+}
+
+.clocks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.clocks li {
+    padding: 5px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: #fff;
+    font-size: 12.5px;
+    color: var(--body);
+    white-space: nowrap;
+}
+
+.clocks strong {
+    font-weight: 600;
+    color: var(--text);
 }
 
 /* Cards */
@@ -346,8 +350,9 @@
 }
 
 .profileName strong {
-    font-size: 16px;
+    font-size: 19px;
     font-weight: 600;
+    line-height: 1.25;
 }
 
 .profileName span {
@@ -393,14 +398,8 @@
     color: var(--body);
 }
 
-/* Upcoming: the next booking in full */
+/* Booking thumbnails */
 
-.featured {
-    display: grid;
-    gap: 16px;
-}
-
-.featuredImage,
 .rowImage {
     position: relative;
     display: block;
@@ -409,36 +408,15 @@
     background: var(--red-soft);
 }
 
-.featuredImage {
-    width: 100%;
-    aspect-ratio: 4 / 3;
-    max-width: 200px;
-}
-
-.featuredImage img,
 .rowImage img {
     object-fit: cover;
 }
 
-.featuredMain {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-width: 0;
-}
-
-.featuredTitle,
 .rowTitle {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 10px;
-}
-
-.featuredTitle {
-    font-size: 17px;
-    font-weight: 600;
-    color: var(--ink);
 }
 
 .facts {
@@ -467,51 +445,7 @@
     color: var(--body);
 }
 
-.helper {
-    flex-direction: row !important;
-    align-items: center;
-    gap: 8px !important;
-}
-
-.helperAvatar {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    background: var(--ink);
-    color: #fff;
-    font-size: 10px;
-    font-weight: 600;
-}
-
-.featuredSide {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding-top: 14px;
-    border-top: 1px solid var(--line);
-}
-
-.amountLabel {
-    font-size: 13px;
-    color: var(--body);
-}
-
-.amount {
-    font-size: 24px;
-    font-weight: 700;
-}
-
-.featuredActions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 12px;
-}
-
-/* Booking rows: history, and the rest of the upcoming bookings */
+/* Booking rows: upcoming and history */
 
 .rows {
     display: flex;
@@ -525,11 +459,6 @@
 
 .rows > li {
     padding-bottom: 12px;
-}
-
-.featured + .rows {
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
 }
 
 .row {
@@ -555,6 +484,15 @@
     gap: 8px;
     font-size: 15px;
     font-weight: 600;
+}
+
+/* The destination: one line, cut short with "…" (the full address is in its tooltip) */
+.rowPlace {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .rowFor {
@@ -685,30 +623,6 @@
     background: var(--red-soft);
 }
 
-.signedOut {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 14px;
-    max-width: 520px;
-    padding: 40px;
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    box-shadow: var(--card-shadow);
-}
-
-.signedOut h1 {
-    margin: 0;
-    font-size: 28px;
-    font-weight: 600;
-    color: var(--ink);
-}
-
-.signedOut p {
-    margin: 0;
-    color: var(--body);
-}
-
 /* Tablet up: side rail, rows with the price on the right */
 
 @media (min-width: 720px) {
@@ -750,7 +664,7 @@
     }
 
     .greeting h1 {
-        font-size: 28px;
+        font-size: 32px;
     }
 
     .row {
@@ -768,28 +682,5 @@
         align-items: flex-end;
         gap: 8px;
     }
-
-    .featured {
-        grid-template-columns: 140px minmax(0, 1fr);
-    }
-
-    .featuredSide {
-        grid-column: 1 / -1;
-    }
 }
 
-@media (min-width: 1100px) {
-    .featured {
-        grid-template-columns: 140px minmax(0, 1fr) 280px;
-        align-items: start;
-    }
-
-    .featuredSide {
-        grid-column: auto;
-        align-self: stretch;
-        padding: 2px 0 0 24px;
-        border-top: none;
-        border-left: 1px solid var(--line);
-    }
-
-}

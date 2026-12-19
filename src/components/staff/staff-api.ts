@@ -38,8 +38,20 @@ export function serviceLabel(serviceType: string | null | undefined) {
     return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-// "pending_approval" → "Pending approval"
-export const statusLabel = serviceLabel;
+// Booking statuses in the same words as the booking timeline (dashboard/status-blocks.tsx);
+// anything else as plain text: "running_over" → "Running over"
+const STATUS_LABELS: Record<string, string> = {
+    pending_approval: "Needs a quote",
+    awaiting_payment: "Awaiting payment",
+    quoted: "Quote sent",
+    accepted: "Quote accepted",
+    denied: "Not accepted",
+    declined: "Quote declined",
+};
+
+export function statusLabel(status: string) {
+    return STATUS_LABELS[status] ?? serviceLabel(status);
+}
 
 export function formatWhen(iso: string | null | undefined) {
     if (!iso) return "—";

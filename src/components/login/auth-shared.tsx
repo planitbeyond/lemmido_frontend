@@ -39,6 +39,18 @@ export function AuthCard({ title, lead, children }: { title: string; lead: strin
     );
 }
 
+// The same heading and form without the photo or logo, for a page that has its own
+// (the signed-out dashboard). Brings the log in pages' colours with it.
+export function PlainAuthCard({ title, lead, children }: { title: string; lead: string; children: React.ReactNode }) {
+    return (
+        <div className={styles.plain}>
+            <h2 className={styles.plainTitle}>{title}</h2>
+            {lead && <p className={styles.plainLead}>{lead}</p>}
+            {children}
+        </div>
+    );
+}
+
 // Only a path on this site, so the pages can't be used to send people elsewhere
 export function safeCallback(value: string | null) {
     return value && value.startsWith("/") && !value.startsWith("//") ? value : "/";

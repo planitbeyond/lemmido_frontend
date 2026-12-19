@@ -45,7 +45,7 @@ export default function StaffShell({
         <div className={styles.app}>
             <header className={styles.topbar}>
                 <Link href={`/${portal}`} className={styles.brand}>
-                    <Image src="/landing/logo-mark.svg" alt="" width={28} height={26}/>
+                    <Image src="/landing/logo-mark.png" alt="" width={35} height={26}/>
                     <span>Lemmido <strong>{PORTAL_NAME[portal]}</strong></span>
                 </Link>
                 <nav className={styles.nav} aria-label={`${PORTAL_NAME[portal]} navigation`}>

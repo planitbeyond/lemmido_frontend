@@ -1,0 +1,83 @@
+/* The animated profile picture (animated-head.tsx) */
+
+.head {
+    display: block;
+    overflow: hidden;
+    border-radius: 50%;
+    animation: popIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.head svg {
+    display: block;
+}
+
+/* Turns about the neck */
+.sway {
+    transform-box: view-box;
+    transform-origin: 32px 46px;
+    animation: sway 6s ease-in-out infinite;
+}
+
+/* Close from the middle of each eye */
+.eyes {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: blink 4.5s ease-in-out infinite;
+}
+
+.grin {
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.smile {
+    transition: opacity 0.2s ease;
+}
+
+/* Pointed at: a nod and a bigger smile */
+.head:hover .sway {
+    animation: nod 0.9s ease-in-out;
+}
+
+.head:hover .smile {
+    opacity: 0;
+}
+
+.head:hover .grin {
+    opacity: 1;
+}
+
+@keyframes popIn {
+    from { opacity: 0; transform: scale(0.7); }
+    to { opacity: 1; transform: none; }
+}
+
+@keyframes sway {
+    0%, 100% { transform: rotate(-3deg); }
+    50% { transform: rotate(3deg); }
+}
+
+@keyframes blink {
+    0%, 90%, 100% { transform: none; }
+    94% { transform: scaleY(0.1); }
+}
+
+@keyframes nod {
+    0%, 100% { transform: none; }
+    30% { transform: translateY(1.5px) rotate(-2deg); }
+    60% { transform: translateY(-0.5px) rotate(1deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .head,
+    .sway,
+    .eyes,
+    .head:hover .sway {
+        animation: none;
+    }
+
+    .grin,
+    .smile {
+        transition: none;
+    }
+}

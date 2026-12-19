@@ -257,6 +257,45 @@
     color: var(--muted);
 }
 
+/* PlainAuthCard: the form on another page's card, with the log in pages' colours */
+.plain {
+    --red: #872e7c;
+    --pink: #a8579f;
+    --text: rgba(26, 7, 16, 0.85);
+    --muted: rgba(86, 86, 86, 0.85);
+    --input-stroke: #d9d9d9;
+
+    color: var(--text);
+}
+
+.plain *,
+.plain *::before,
+.plain *::after {
+    box-sizing: border-box;
+}
+
+.plainTitle {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.plainLead {
+    margin: 5px 0 0;
+    font-size: 12.5px;
+    line-height: 17px;
+    color: var(--muted);
+}
+
+.plain .form {
+    margin-top: 14px;
+}
+
+.plain .switch {
+    justify-content: flex-start;
+}
+
 /* Phones: the form alone, full width */
 @media (max-width: 760px) {
     .decor,

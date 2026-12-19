@@ -3,23 +3,22 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { authClient } from "../../lib/auth-client";
 import { formatMoney } from "../../lib/currency";
-import { ArrowRight } from "../landing/icons";
 import {
     BellIcon,
     CalendarIcon,
     CalendarPlusIcon,
     ClockIcon,
     GridIcon,
-    KeyIcon,
-    LogoutIcon,
     PersonIcon,
     PhoneIcon,
-    SearchIcon,
     ShieldIcon,
 } from "./dashboard-icons";
+import { WhatsApp } from "../landing/icons";
+import { WHATSAPP_NUMBER } from "../landing/site-header";
+import AnimatedHead from "./animated-head";
+import SignedOut from "./signed-out";
 import styles from "./dashboard.module.css";
 
 // One booking from GET /bookings/mine. Amounts are minor units (paise for INR).
@@ -54,19 +53,18 @@ type Loaded = { bookings: Booking[]; now: number } | { error: string };
 
 type Tone = "red" | "amber" | "green" | "grey";
 
-const BOOK_LINKS = [
-    { href: "/driver", label: "Driver" },
-    { href: "/companion", label: "Companion" },
-    { href: "/hospital_visit", label: "Hospital visit" },
-    { href: "/airport_transfer", label: "Airport transfer" },
-    { href: "/guided_tours", label: "Guided tours" },
-    { href: "/property_management", label: "Property care" },
-];
+// "Book a Service" opens the landing page's services, where every service is shown
+const SERVICES_HREF = "/#services";
+// Next to it: a chat with Lemmido, opening with a message for someone who already books
+const WHATSAPP_HREF = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Hi Lemmido, I have a question about my bookings.")}`;
 
-const NAV = [
+// The bookings card shows one list at a time; the sidebar's two buttons switch it
+type BookingView = "upcoming" | "history";
+
+const NAV: { href: string; label: string; Icon: typeof GridIcon; view?: BookingView }[] = [
     { href: "#top", label: "Dashboard", Icon: GridIcon },
-    { href: "#upcoming", label: "Upcoming bookings", Icon: CalendarIcon },
-    { href: "#history", label: "Booking history", Icon: ClockIcon },
+    { href: "#upcoming", label: "Upcoming bookings", Icon: CalendarIcon, view: "upcoming" },
+    { href: "#history", label: "Booking history", Icon: ClockIcon, view: "history" },
     { href: "#profile", label: "Profile", Icon: PersonIcon },
 ];
 
@@ -77,20 +75,20 @@ const CLOSED = ["denied", "declined", "expired", "cancelled"];
 function statusOf(b: Booking): { label: string; tone: Tone } {
     switch (b.approvalStatus) {
         case "awaiting_payment":
-            return { label: "Payment pending", tone: "red" };
+            return { label: "Payment due", tone: "red" };
         case "pending_approval":
-            return { label: "Awaiting approval", tone: "amber" };
+            return { label: "Preparing your quote", tone: "amber" };
         case "quoted":
-            return { label: "Quote ready", tone: "red" };
+            return { label: "Review your quote", tone: "red" };
         case "accepted":
-            return { label: "Quote accepted", tone: "amber" };
+            return { label: "Payment due", tone: "red" };
         case "confirmed":
             if (b.jobStatus === "completed") return { label: "Completed", tone: "grey" };
             if (b.jobStatus === "running_over") return { label: "Running over time", tone: "green" };
             if (b.jobStatus === "in_progress") return { label: b.stageLabel ?? "In progress", tone: "green" };
             return { label: "Confirmed", tone: "green" };
         case "denied":
-            return { label: "Not accepted", tone: "grey" };
+            return { label: "Request declined", tone: "grey" };
         case "declined":
             return { label: "Quote declined", tone: "grey" };
         case "expired":
@@ -149,22 +147,6 @@ function serviceImage(b: Booking) {
     }
 }
 
-// Where to book the same service again
-function rebookHref(b: Booking) {
-    if (isHospital(b)) return "/hospital_visit";
-    if (isAirportTransfer(b)) return "/airport_transfer";
-    switch (b.serviceType) {
-        case "driver":
-            return "/driver";
-        case "companion":
-            return "/companion";
-        case "property":
-            return "/property_management";
-        default:
-            return "/guided_tours";
-    }
-}
-
 type Recipient = { name: string; relation: string | null; phone: string | null; self: boolean };
 
 const RELATIONS: Record<string, string> = { "My Self": "You", "My Parents": "Parent", "Someone Else": "Family or friend" };
@@ -199,30 +181,51 @@ function formatWhen(iso: string) {
     return `${time} ${day.replace(/^(\w+) /, "$1, ")}`;
 }
 
-function greetingNow() {
-    const hour = Number(new Date().toLocaleString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hour12: false }));
-    return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+const KERALA_TZ = "Asia/Kolkata";
+
+// The current time, updated every 30 seconds so the clocks stay right
+function useNow() {
+    const [now, setNow] = useState(() => Date.now());
+    useEffect(() => {
+        const id = setInterval(() => setNow(Date.now()), 30_000);
+        return () => clearInterval(id);
+    }, []);
+    return now;
 }
 
-function initials(name: string | null | undefined) {
-    return (name ?? "").trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? "").join("");
-}
-
-function ref(b: Booking) {
-    return b.bookingId.replace(/^bk_/, "").slice(0, 8).toUpperCase();
+// The top of the dashboard: today's date, a greeting for the customer's time of day,
+// and their time next to Kerala's (where the services happen). "Your time", not a city:
+// the browser only knows the time zone, whose name is one city for a whole region.
+// Someone already in India just sees Kerala.
+function Greeting({ name, action }: { name: string | null | undefined; action: React.ReactNode }) {
+    const now = useNow();
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const inIndia = timeZone === KERALA_TZ || timeZone === "Asia/Calcutta";
+    const date = new Date(now);
+    const hour = date.getHours();
+    const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+    const firstName = name?.trim().split(/\s+/)[0];
+    const time = (zone?: string) => date.toLocaleTimeString("en-IN", { timeZone: zone, hour: "numeric", minute: "2-digit" }).toLowerCase();
+    const keralaDay = date.toLocaleDateString("en-GB", { timeZone: KERALA_TZ, weekday: "short" });
+    return (
+        <section className={styles.greeting}>
+            <div className={styles.greetingText}>
+                <p className={styles.today}>
+                    {date.toLocaleDateString("en-GB", { weekday: "long" })}, {date.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}
+                </p>
+                <h1>{greeting}{firstName ? `, ${firstName}` : ""}</h1>
+                <ul className={styles.clocks} aria-label="Current time">
+                    {!inIndia && <li>Your time <strong>{time()}</strong></li>}
+                    <li>Kerala <strong>{keralaDay} {time(KERALA_TZ)}</strong></li>
+                </ul>
+            </div>
+            {action}
+        </section>
+    );
 }
 
 function detailsHref(b: Booking) {
     return `/dashboard/bookings/${encodeURIComponent(b.bookingId)}`;
-}
-
-function matches(b: Booking, query: string) {
-    if (!query) return true;
-    const haystack = [serviceTitle(b), b.destination, b.pickup, recipientOf(b)?.name, b.helperName, ref(b), statusOf(b).label]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-    return haystack.includes(query.toLowerCase());
 }
 
 // The signed-in customer's bookings from the backend, or why they couldn't load
@@ -265,62 +268,6 @@ function Thumb({ booking, className }: { booking: Booking; className: string }) 
     );
 }
 
-// The soonest upcoming booking, shown in full
-function FeaturedBooking({ booking }: { booking: Booking }) {
-    const status = statusOf(booking);
-    const recipient = recipientOf(booking);
-    return (
-        <article className={styles.featured}>
-            <Thumb booking={booking} className={styles.featuredImage}/>
-            <div className={styles.featuredMain}>
-                <h3 className={styles.featuredTitle}>
-                    {serviceTitle(booking)} <Pill tone={status.tone}>{status.label}</Pill>
-                </h3>
-                <dl className={styles.facts}>
-                    <div>
-                        <dt>Service for</dt>
-                        <dd>{recipient ? (recipient.self ? `${recipient.name} (you)` : recipient.name) : "—"}</dd>
-                    </div>
-                    <div>
-                        <dt>Date &amp; Time</dt>
-                        <dd>{formatWhen(booking.dateTime)}</dd>
-                    </div>
-                    <div>
-                        <dt>Location</dt>
-                        <dd>
-                            {booking.destination}
-                            {booking.pickup && <small>From {booking.pickup}</small>}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt>Assigned helper</dt>
-                        <dd className={styles.helper}>
-                            {booking.helperName ? (
-                                <>
-                                    <span className={styles.helperAvatar} aria-hidden="true">{initials(booking.helperName)}</span>
-                                    {booking.helperName}
-                                </>
-                            ) : (
-                                <span className={styles.mutedInline}>Assigned once confirmed</span>
-                            )}
-                        </dd>
-                    </div>
-                </dl>
-            </div>
-            <div className={styles.featuredSide}>
-                <span className={styles.amountLabel}>Amount</span>
-                <strong className={styles.amount}>
-                    {booking.quoteAmount !== null ? formatMoney(booking.quoteAmount, booking.currency) : "Quote to follow"}
-                </strong>
-                <div className={styles.featuredActions}>
-                    <Link href={detailsHref(booking)} className={styles.btnOutline}>View Booking Details</Link>
-                    <Link href={rebookHref(booking)} className={styles.btnRed}>Book Again</Link>
-                </div>
-            </div>
-        </article>
-    );
-}
-
 function BookingRow({ booking }: { booking: Booking }) {
     const status = statusOf(booking);
     const recipient = recipientOf(booking);
@@ -328,10 +275,16 @@ function BookingRow({ booking }: { booking: Booking }) {
         <li className={styles.row}>
             <Thumb booking={booking} className={styles.rowImage}/>
             <div className={styles.rowMain}>
+                {/* Where it's going is what tells bookings apart; the service goes underneath */}
                 <h3 className={styles.rowTitle}>
-                    {serviceTitle(booking)} <Pill tone={status.tone}>{status.label}</Pill>
+                    <span className={styles.rowPlace} title={booking.destination || undefined}>{booking.destination || serviceTitle(booking)}</span>
+                    <Pill tone={status.tone}>{status.label}</Pill>
                 </h3>
-                {recipient && <span className={styles.rowFor}>For : {recipient.name}</span>}
+                <span className={styles.rowFor}>
+                    {booking.destination ? serviceTitle(booking) : null}
+                    {booking.destination && recipient ? " · " : null}
+                    {recipient ? `For : ${recipient.name}` : null}
+                </span>
                 <span className={styles.rowWhen}>
                     <CalendarIcon size={14}/> {formatWhen(booking.dateTime)}
                 </span>
@@ -365,58 +318,65 @@ function MoreButton({ total, shown, setShown }: { total: number; shown: number; 
 // The customer's own page: greeting, profile, who they book for, their bookings and payments
 export default function Dashboard() {
     const { data: session, isPending } = authClient.useSession();
-    const router = useRouter();
     const loaded = useMyBookings(Boolean(session));
-    const [query, setQuery] = useState("");
     // How many of each list are showing; "View more" adds another PAGE_SIZE
     const [upcomingShown, setUpcomingShown] = useState(PAGE_SIZE);
     const [historyShown, setHistoryShown] = useState(PAGE_SIZE);
+    // A link or reload to #history opens that list. The lists only show once the session
+    // has loaded in the browser, so reading the address here can't upset hydration.
+    const [view, setView] = useState<BookingView>(() =>
+        typeof window !== "undefined" && window.location.hash === "#history" ? "history" : "upcoming",
+    );
+
+    function showView(next: BookingView) {
+        setView(next);
+        window.history.replaceState(null, "", `#${next}`);
+        // Once the list has switched, bring it into sight
+        requestAnimationFrame(() => document.getElementById(next)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
 
     if (isPending) return <div className={styles.loadingShell}><p className={styles.muted}>Loading your dashboard…</p></div>;
 
-    if (!session) {
-        return (
-            <div className={styles.loadingShell}>
-                <div className={styles.signedOut}>
-                    <h1>Your Lemmido dashboard</h1>
-                    <p>Sign in to see your bookings, payments and profile.</p>
-                    <Link href="/login?callbackURL=/dashboard" className={styles.btnRed}>
-                        Sign in <ArrowRight size={12}/>
-                    </Link>
-                </div>
-            </div>
-        );
-    }
+    if (!session) return <SignedOut/>;
 
     const user = session.user as { name?: string | null; email?: string | null; image?: string | null; phoneNumber?: string | null };
     const bookings = loaded && "bookings" in loaded ? loaded.bookings : [];
     const now = loaded && "now" in loaded ? loaded.now : 0;
     // Soonest first for upcoming; the API's latest-first order for history
-    const upcomingAll = bookings.filter((b) => isUpcoming(b, now)).sort((a, b) => Date.parse(a.dateTime) - Date.parse(b.dateTime));
-    const pastAll = bookings.filter((b) => !isUpcoming(b, now));
-    const upcoming = upcomingAll.filter((b) => matches(b, query));
-    const past = pastAll.filter((b) => matches(b, query));
-    // The first upcoming booking is shown in full and counts towards the page
-    const [featured, ...moreUpcoming] = upcoming.slice(0, upcomingShown);
+    const upcoming = bookings.filter((b) => isUpcoming(b, now)).sort((a, b) => Date.parse(a.dateTime) - Date.parse(b.dateTime));
+    const past = bookings.filter((b) => !isUpcoming(b, now));
+    const upcomingList = upcoming.slice(0, upcomingShown);
     const history = past.slice(0, historyShown);
 
     // Bookings waiting on the customer: a quote to accept, or a booking to pay for
     const needsAction = bookings.filter((b) => b.approvalStatus === "quoted" || b.approvalStatus === "awaiting_payment");
 
-    const signOut = () => authClient.signOut({ fetchOptions: { onSuccess: () => router.push("/") } });
 
     return (
         <div className={styles.app} id="top">
             <nav className={styles.sidebar} aria-label="Dashboard">
                 <Link href="/" className={styles.logo} aria-label="Lemmido home">
-                    <Image src="/landing/logo-mark.svg" alt="" width={36} height={33}/>
+                    <Image src="/landing/logo-mark.png" alt="" width={44} height={33}/>
                 </Link>
                 <ul className={styles.navList}>
-                    {NAV.map(({ href, label, Icon }) => (
+                    {NAV.map(({ href, label, Icon, view: itemView }) => (
                         <li key={href}>
-                            <a href={href} className={styles.navItem} aria-label={label} title={label}>
-                                <Icon size={18}/>
-                            </a>
+                            {itemView ? (
+                                <button
+                                    type="button"
+                                    className={styles.navItem}
+                                    aria-label={label}
+                                    title={label}
+                                    aria-pressed={view === itemView}
+                                    onClick={() => showView(itemView)}
+                                >
+                                    <Icon size={18}/>
+                                </button>
+                            ) : (
+                                <a href={href} className={styles.navItem} aria-label={label} title={label}>
+                                    <Icon size={18}/>
+                                </a>
+                            )}
                         </li>
                     ))}
                     {/* A helper booking as a customer can go back to their helper portal */}
@@ -428,30 +388,10 @@ export default function Dashboard() {
                         </li>
                     )}
                 </ul>
-                <Link href="/change-password" className={styles.navItem} aria-label="Change password" title="Change password">
-                    <KeyIcon size={18}/>
-                </Link>
-                <button type="button" className={styles.navItem} onClick={signOut} aria-label="Sign out" title="Sign out">
-                    <LogoutIcon size={18}/>
-                </button>
             </nav>
 
             <div className={styles.main}>
                 <header className={styles.topbar}>
-                    <label className={styles.search}>
-                        <SearchIcon size={16}/>
-                        <span className={styles.srOnly}>Search your bookings</span>
-                        <input
-                            type="search"
-                            placeholder="Search bookings…"
-                            value={query}
-                            onChange={(e) => {
-                                setQuery(e.target.value);
-                                setUpcomingShown(PAGE_SIZE);
-                                setHistoryShown(PAGE_SIZE);
-                            }}
-                        />
-                    </label>
                     {needsAction.length > 0 ? (
                         <Link
                             href={detailsHref(needsAction[0])}
@@ -468,22 +408,26 @@ export default function Dashboard() {
                     )}
                 </header>
 
-                <section className={styles.greeting}>
-                    <div>
-                        <h1>{greetingNow()}{user.name ? `, ${user.name}` : ""}</h1>
-                        <p>Your family&apos;s care, just a click away. 👋</p>
-                    </div>
-                    <details className={styles.bookMenu}>
-                        <summary className={styles.btnRed}>
-                            Book a Service <CalendarPlusIcon size={16}/>
-                        </summary>
-                        <ul>
-                            {BOOK_LINKS.map((l) => (
-                                <li key={l.href}><Link href={l.href}>{l.label}</Link></li>
-                            ))}
-                        </ul>
-                    </details>
-                </section>
+                <Greeting
+                    name={user.name}
+                    action={
+                        <div className={styles.greetingActions}>
+                            <a
+                                href={WHATSAPP_HREF}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={styles.whatsappBtn}
+                                aria-label="WhatsApp Lemmido"
+                                title="WhatsApp Lemmido"
+                            >
+                                <WhatsApp size={18}/>
+                            </a>
+                            <Link href={SERVICES_HREF} className={styles.btnRed}>
+                                Book a Service <CalendarPlusIcon size={16}/>
+                            </Link>
+                        </div>
+                    }
+                />
 
                 <section className={styles.card} id="profile" aria-labelledby="profile-heading">
                     <h2 id="profile-heading" className={styles.cardTitle}>Profile</h2>
@@ -492,7 +436,7 @@ export default function Dashboard() {
                             // eslint-disable-next-line @next/next/no-img-element -- the sign-in provider's picture, any host
                             <img src={user.image} alt="" className={styles.avatar}/>
                         ) : (
-                            <span className={styles.avatar} aria-hidden="true">{initials(user.name) || <PersonIcon size={22}/>}</span>
+                            <AnimatedHead className={styles.avatar}/>
                         )}
                         <div className={styles.profileName}>
                             <strong>{user.name || "My account"}</strong>
@@ -504,6 +448,7 @@ export default function Dashboard() {
                     </ul>
                 </section>
 
+                {view === "upcoming" && (
                 <section className={styles.card} id="upcoming" aria-labelledby="upcoming-heading">
                     <div className={styles.cardHead}>
                         <h2 id="upcoming-heading" className={styles.cardTitle}>Upcoming Bookings</h2>
@@ -511,28 +456,31 @@ export default function Dashboard() {
                     </div>
                     {!loaded && <p className={styles.muted}>Loading your bookings…</p>}
                     {loaded && "error" in loaded && <p className={styles.error} role="alert">Couldn&apos;t load your bookings: {loaded.error}</p>}
-                    {loaded && "bookings" in loaded && !featured && (
+                    {loaded && "bookings" in loaded && upcomingList.length === 0 && (
                         <div className={styles.empty}>
-                            <p>{query ? "No upcoming bookings match your search." : "No upcoming bookings."}</p>
-                            {!query && <Link href="/companion" className={styles.btnRed}>Book a Service</Link>}
+                            <p>No upcoming bookings.</p>
+                            <Link href={SERVICES_HREF} className={styles.btnRed}>Book a Service</Link>
                         </div>
                     )}
-                    {featured && <FeaturedBooking booking={featured}/>}
-                    {moreUpcoming.length > 0 && (
+                    {upcomingList.length > 0 && (
                         <ul className={styles.rows}>
-                            {moreUpcoming.map((b) => <BookingRow key={b.bookingId} booking={b}/>)}
+                            {upcomingList.map((b) => <BookingRow key={b.bookingId} booking={b}/>)}
                         </ul>
                     )}
                     <MoreButton total={upcoming.length} shown={upcomingShown} setShown={setUpcomingShown}/>
                 </section>
+                )}
 
+                {view === "history" && (
                 <section className={styles.card} id="history" aria-labelledby="history-heading">
                     <div className={styles.cardHead}>
                         <h2 id="history-heading" className={styles.cardTitle}>Recent Booking History</h2>
                         {past.length > 0 && <span className={styles.count}>{past.length} past</span>}
                     </div>
+                    {!loaded && <p className={styles.muted}>Loading your bookings…</p>}
+                    {loaded && "error" in loaded && <p className={styles.error} role="alert">Couldn&apos;t load your bookings: {loaded.error}</p>}
                     {loaded && "bookings" in loaded && past.length === 0 && (
-                        <p className={styles.muted}>{query ? "No past bookings match your search." : "No past bookings yet."}</p>
+                        <p className={styles.muted}>No past bookings yet.</p>
                     )}
                     {history.length > 0 && (
                         <ul className={styles.rows}>
@@ -541,6 +489,7 @@ export default function Dashboard() {
                     )}
                     <MoreButton total={past.length} shown={historyShown} setShown={setHistoryShown}/>
                 </section>
+                )}
             </div>
         </div>
     );

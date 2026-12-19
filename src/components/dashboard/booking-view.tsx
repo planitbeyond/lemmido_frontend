@@ -106,7 +106,7 @@ const PURPOSES: Record<string, string> = { hospital: "Hospital", bank: "Bank", o
 
 function closedText(status: string, viewer: Viewer): string | undefined {
     switch (status) {
-        case "denied": return "This booking wasn't accepted";
+        case "denied": return viewer === "customer" ? "We regret that we were unable to accept this booking" : "This booking wasn't accepted";
         case "declined": return viewer === "customer" ? "You declined the quote" : "The customer declined the quote";
         case "expired": return "This booking expired";
         case "cancelled": return "This booking was cancelled";
@@ -256,10 +256,12 @@ function readDescription(description: string | null, viewer: Viewer) {
 // The pill on the booking details card
 function approvalLabel(b: ViewBooking) {
     switch (b.approvalStatus) {
-        case "awaiting_payment": return "Payment pending";
-        case "pending_approval": return "Awaiting approval";
-        case "quoted": return "Quote ready";
-        case "accepted": return "Quote accepted";
+        case "awaiting_payment": return "Payment due";
+        case "pending_approval": return "Preparing your quote";
+        case "quoted": return "Review your quote";
+        case "accepted": return "Payment due";
+        case "denied": return "Request declined";
+        case "declined": return "Quote declined";
         case "confirmed": return b.jobStatus === "completed" ? "Completed" : "Confirmed";
         default: return b.approvalStatus[0].toUpperCase() + b.approvalStatus.slice(1).replace(/_/g, " ");
     }
@@ -392,6 +394,9 @@ export default function BookingView({
     const liveFresh = live !== null && now !== null && now - live.timestamp < LOCATION_STALE_MS;
     const closed = closedText(b.approvalStatus, viewer);
     const showPrice = viewer !== "helper";
+    // The helper's card is for viewers other than the helper; the customer stops seeing
+    // it once the booking won't go ahead
+    const showHelper = viewer === "admin" || (viewer === "customer" && !closed);
 
     let liveLine: string;
     if (viewer === "helper") {
@@ -468,13 +473,14 @@ export default function BookingView({
 
                 {closed && (
                     <p className={styles.closed} role="status">
-                        {closed}.{b.denialReason ? ` ${b.denialReason}` : ""}{b.cancellationReason ? ` ${b.cancellationReason}` : ""}
+                        {/* The customer sees the reasons in the status timeline, not here */}
+                        {closed}.{viewer !== "customer" && b.denialReason ? ` ${b.denialReason}` : ""}{viewer !== "customer" && b.cancellationReason ? ` ${b.cancellationReason}` : ""}
                     </p>
                 )}
 
                 <div className={styles.grid}>
                     <div className={styles.stack}>
-                        {viewer !== "helper" && helper && (
+                        {showHelper && helper && (
                             // The helper, in the same card the helper sees the customer in. Live
                             // location is only on the map above.
                             <CustomerCard
@@ -482,27 +488,24 @@ export default function BookingView({
                                 title={viewer === "customer" ? `Your ${role}` : "Helper"}
                                 badge={`Verified Lemmido ${role}`}
                                 headingId="helper-heading"
+                                smallName
                             />
                         )}
-                        {viewer !== "helper" && !helper && (
+                        {showHelper && !helper && viewer === "customer" && (
+                            // The same card, blurred, until a helper is assigned
+                            <CustomerCard
+                                customer={{ name: "Lemmido Helper", phoneNumber: "+91 98765 43210" }}
+                                title={`Your ${role}`}
+                                badge={`Verified Lemmido ${role}`}
+                                headingId="helper-heading"
+                                smallName
+                                placeholder={`Your ${role}'s name and number appear here once they're assigned.`}
+                            />
+                        )}
+                        {showHelper && !helper && viewer === "admin" && (
                             <section className={`${styles.card} ${styles.tinted}`} aria-labelledby="helper-heading">
-                                <h2 id="helper-heading">{viewer === "customer" ? `Your ${role}` : "Helper"}</h2>
-                                {!helper && !closed && viewer === "customer" && (
-                                    // A blurred stand-in for the helper until one is assigned
-                                    <div className={`${styles.helper} ${styles.blurred}`} aria-hidden="true">
-                                        <span className={styles.avatar}>
-                                            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg>
-                                        </span>
-                                        <div className={styles.helperText}>
-                                            <strong>Lemmido Helper</strong>
-                                            <span>+91 98765 43210</span>
-                                        </div>
-                                        <span className={styles.callButton}>
-                                            <Phone size={16}/>
-                                        </span>
-                                    </div>
-                                )}
-                                {!helper && viewer === "admin" && <p className={styles.muted}>No helper assigned yet.</p>}
+                                <h2 id="helper-heading">Helper</h2>
+                                <p className={styles.muted}>No helper assigned yet.</p>
                             </section>
                         )}
 

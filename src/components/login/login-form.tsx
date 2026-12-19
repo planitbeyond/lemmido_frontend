@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AuthCard, Field, safeCallback, setNewPassword, startLogIn, type NewPasswordChallenge } from "./auth-shared";
+import { AuthCard, Field, PlainAuthCard, safeCallback, setNewPassword, startLogIn, type NewPasswordChallenge } from "./auth-shared";
 import type { Portal } from "../../lib/roles";
 import styles from "./auth.module.css";
 
@@ -23,11 +23,14 @@ const NEW_PASSWORD_TEXT = {
 // With `portal` it's a staff login: only that role gets in, and there's no sign up.
 // Someone signing in with the temporary password from an invite (a helper an admin
 // added) is asked for their own password before going in.
-export default function LoginForm({ portal }: { portal?: Portal } = {}) {
+// `embedded`: inside another page (the signed-out dashboard): no photo or logo, and
+// signing in reloads that page, `callbackURL`, so it shows the signed-in view.
+export default function LoginForm({ portal, embedded = false, callbackURL: given }: { portal?: Portal; embedded?: boolean; callbackURL?: string } = {}) {
     const router = useRouter();
     const params = useSearchParams();
     const fallback = portal ? `/${portal}` : "/";
-    const asked = params.get("callbackURL");
+    const asked = given ?? params.get("callbackURL");
+    const Card = embedded ? PlainAuthCard : AuthCard;
     // A staff login only sends people on within its own portal
     const callbackURL = portal && !asked?.startsWith(fallback) ? fallback : safeCallback(asked ?? fallback);
     // Sent here by sign up when the account was made but the automatic log in failed
@@ -47,6 +50,10 @@ export default function LoginForm({ portal }: { portal?: Portal } = {}) {
         if ("challenge" in outcome) {
             setChallenge(outcome.challenge);
             setBusy(false);
+            return;
+        }
+        if (embedded) {
+            window.location.assign(callbackURL);
             return;
         }
         router.replace(callbackURL);
@@ -84,7 +91,7 @@ export default function LoginForm({ portal }: { portal?: Portal } = {}) {
 
     if (challenge) {
         return (
-            <AuthCard {...NEW_PASSWORD_TEXT}>
+            <Card {...NEW_PASSWORD_TEXT}>
                 <form className={styles.form} onSubmit={handleNewPassword}>
                     {/* Lets password managers save the new password under their email */}
                     <input type="hidden" name="email" autoComplete="username" value={email}/>
@@ -95,12 +102,12 @@ export default function LoginForm({ portal }: { portal?: Portal } = {}) {
                         {busy ? "Saving…" : "Set Password and Log In"}
                     </button>
                 </form>
-            </AuthCard>
+            </Card>
         );
     }
 
     return (
-        <AuthCard {...(portal ? PORTAL_TEXT[portal] : { title: "Log In", lead: "Enter your email and password below" })}>
+        <Card {...(portal ? PORTAL_TEXT[portal] : embedded ? { title: "Sign in", lead: "" } : { title: "Log In", lead: "Enter your email and password below" })}>
             <form className={styles.form} onSubmit={handleSubmit}>
                 {created && <p role="status" className={styles.notice}>Your account is ready. Please log in.</p>}
                 <Field label="Email Address" name="email" type="email" autoComplete="username" placeholder="name@example.com"/>
@@ -122,6 +129,6 @@ export default function LoginForm({ portal }: { portal?: Portal } = {}) {
                     <Link href={`/signup?callbackURL=${encodeURIComponent(callbackURL)}`}>Sign up</Link>
                 </p>
             )}
-        </AuthCard>
+        </Card>
     );
 }

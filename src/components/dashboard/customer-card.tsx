@@ -89,6 +89,9 @@ function GlobeIcon() {
 // (or the cartoon stand-in) with their name and phone, WhatsApp and call buttons, then
 // their email and country along the bottom. `badge` goes under the name (e.g.
 // "Verified Lemmido driver"), `extra` under the phone (e.g. the live-location line).
+// `smallName`: a smaller name, for the helper's card on the customer's booking page.
+// `placeholder`: a stand-in before anyone's assigned: the name and phone are blurred, the
+// buttons do nothing, and screen readers get this text instead.
 // Used for the customer (helper and admin views) and the helper (customer view).
 export default function CustomerCard({
     customer,
@@ -97,6 +100,8 @@ export default function CustomerCard({
     title = "Customer",
     badge,
     headingId = "customer-heading",
+    smallName = false,
+    placeholder,
 }: {
     customer: CustomerInfo;
     extra?: ReactNode;
@@ -104,6 +109,8 @@ export default function CustomerCard({
     title?: string;
     badge?: string;
     headingId?: string;
+    smallName?: boolean;
+    placeholder?: string;
 }) {
     const name = customer.name || (title === "Customer" ? "Unnamed customer" : title);
     const country = customer.country || countryFromPhone(customer.phoneNumber);
@@ -118,12 +125,19 @@ export default function CustomerCard({
                         : <DefaultAvatar/>}
                 </span>
                 <div className={styles.text}>
-                    <strong className={styles.name}>{name}</strong>
+                    {placeholder && <span className={styles.srOnly}>{placeholder}</span>}
+                    <strong className={`${styles.name}${smallName ? ` ${styles.smallName}` : ""}${placeholder ? ` ${styles.blurred}` : ""}`} aria-hidden={placeholder ? true : undefined}>{name}</strong>
                     {badge && <span className={styles.badge}>{badge}</span>}
-                    {customer.phoneNumber && <span>{customer.phoneNumber}</span>}
+                    {customer.phoneNumber && <span className={placeholder ? styles.blurred : undefined} aria-hidden={placeholder ? true : undefined}>{customer.phoneNumber}</span>}
                     {extra}
                 </div>
-                {customer.phoneNumber && (
+                {placeholder && (
+                    <div className={styles.buttons} aria-hidden="true">
+                        <span className={`${styles.whatsapp} ${styles.disabled}`}><WhatsApp size={18}/></span>
+                        <span className={`${styles.call} ${styles.disabled}`}><Phone size={16}/></span>
+                    </div>
+                )}
+                {!placeholder && customer.phoneNumber && (
                     <div className={styles.buttons}>
                         <a
                             href={`https://wa.me/${customer.phoneNumber.replace(/\D/g, "")}`}

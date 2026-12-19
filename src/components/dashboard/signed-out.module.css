@@ -1,0 +1,362 @@
+/* The signed-out dashboard (signed-out.tsx). Colours, card shape and shadow from the
+   log in pages (login/auth.module.css), so it feels like the same step. */
+
+.page {
+    --red: #872e7c;
+    --red-soft: #f3e4f1;
+    --text: rgba(26, 7, 16, 0.85);
+    --muted: rgba(86, 86, 86, 0.85);
+    --line: #e7e8ec;
+    --card-shadow: 0 17px 46px rgba(92, 99, 107, 0.08);
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    overflow: hidden;
+    background: #f4f4f4;
+    font-family: var(--font-inter), "Inter", system-ui, sans-serif;
+    color: var(--text);
+}
+
+.page *,
+.page *::before,
+.page *::after {
+    box-sizing: border-box;
+}
+
+.page :where(h1, p, ul) {
+    margin: 0;
+    padding: 0;
+}
+
+.page :where(ul) {
+    list-style: none;
+}
+
+/* Logo, and a way back to the services */
+.top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: min(1110px, 100% - 32px);
+    margin: 0 auto;
+    padding: 20px 0;
+}
+
+.logo {
+    display: block;
+    line-height: 0;
+}
+
+.topLink {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    text-decoration: none;
+}
+
+.topLink:hover {
+    color: var(--red);
+}
+
+.lead {
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--muted);
+}
+
+/* ---------- Desktop: heading and features on the left, the form on the right ---------- */
+
+.desktop {
+    display: none;
+}
+
+.mobile {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+
+@media (min-width: 900px) {
+    .desktop {
+        display: grid;
+        flex: 1;
+        grid-template-columns: minmax(0, 1fr) 360px;
+        gap: 56px;
+        align-items: center;
+        width: min(1040px, 100% - 64px);
+        margin: 0 auto;
+        padding: 24px 0 72px;
+    }
+
+    .mobile {
+        display: none;
+    }
+}
+
+.intro {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.intro h1 {
+    font-size: 38px;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    color: #1f1f1f;
+}
+
+.intro .lead {
+    max-width: 420px;
+}
+
+.features {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.features li {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 16px;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: var(--card-shadow);
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--muted);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.features svg {
+    margin-bottom: 6px;
+    color: var(--red);
+}
+
+.features strong {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+/* Lifted when pointed at, like the landing page's service cards */
+.features li:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 14px 30px rgba(135, 46, 124, 0.14);
+}
+
+.formCard {
+    padding: 28px 26px 24px;
+    border-radius: 22px;
+    background: #fff;
+    box-shadow: var(--card-shadow);
+}
+
+/* ---------- Phones: a blurred outline of the dashboard under a sheet ---------- */
+
+.skeleton {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 220px;
+    padding: 4px 16px 0;
+    overflow: hidden;
+}
+
+.skeleton span,
+.skPair span,
+.skTriple span {
+    display: block;
+    border-radius: 14px;
+    background: #fff;
+}
+
+.skTitle {
+    width: 60%;
+    height: 26px;
+    background: #e9dde7 !important;
+}
+
+.skPair,
+.skTriple {
+    display: grid;
+    gap: 10px;
+}
+
+.skPair {
+    grid-template-columns: 1fr 1fr;
+}
+
+.skPair span {
+    height: 54px;
+}
+
+.skPair .skDark {
+    background: #c9b6c6;
+}
+
+.skWide {
+    height: 60px;
+}
+
+.skTriple {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.skTriple span {
+    height: 110px;
+}
+
+/* Over the outline, from the bottom of the screen */
+.sheet {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: -48px;
+    padding: 14px 20px 28px;
+    border-radius: 24px 24px 0 0;
+    background: #fff;
+    box-shadow: 0 -12px 32px rgba(92, 99, 107, 0.12);
+}
+
+.handle {
+    align-self: center;
+    width: 40px;
+    height: 4px;
+    margin-bottom: 8px;
+    border-radius: 999px;
+    background: #e3d6e1;
+}
+
+.sheet h1 {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    color: #1f1f1f;
+}
+
+.sheet .lead {
+    font-size: 14px;
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 2px 0 6px;
+}
+
+.chips li {
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--red-soft);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--red);
+}
+
+.primary,
+.secondary {
+    display: grid;
+    place-items: center;
+    height: 44px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.primary {
+    background: var(--red);
+    color: #fff;
+}
+
+.primary:hover {
+    background: color-mix(in srgb, var(--red) 88%, black);
+}
+
+.secondary {
+    border: 1.5px solid var(--red);
+    color: var(--red);
+}
+
+.secondary:hover {
+    background: var(--red-soft);
+}
+
+.foot {
+    margin-top: 4px !important;
+    font-size: 13px;
+    text-align: center;
+    color: var(--muted);
+}
+
+.foot a {
+    font-weight: 600;
+    color: var(--red);
+}
+
+/* ---------- Motion: things rise into place, a moment apart ---------- */
+
+@keyframes riseIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: none; }
+}
+
+@keyframes sheetIn {
+    from { transform: translateY(100%); }
+    to { transform: none; }
+}
+
+@keyframes shimmer {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+}
+
+.intro > *,
+.formCard {
+    animation: riseIn 0.45s ease-out both;
+}
+
+.intro > :nth-child(2) { animation-delay: 0.06s; }
+.intro > :nth-child(3) { animation-delay: 0.12s; }
+.formCard { animation-delay: 0.16s; }
+
+.sheet {
+    animation: sheetIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sheet > * {
+    animation: riseIn 0.4s ease-out both;
+    animation-delay: 0.25s;
+}
+
+.skeleton {
+    animation: shimmer 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .intro > *,
+    .formCard,
+    .sheet,
+    .sheet > *,
+    .skeleton,
+    .features li {
+        animation: none;
+        transition: none;
+    }
+
+    .features li:hover {
+        transform: none;
+    }
+}

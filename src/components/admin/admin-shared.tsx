@@ -209,7 +209,7 @@ export function statusOf(approvalStatus: string, jobStatus?: string): { label: s
         case "awaiting_payment":
             return { label: "Awaiting payment", tone: "amber" };
         case "pending_approval":
-            return { label: "Needs approval", tone: "red" };
+            return { label: "Needs a quote", tone: "red" };
         case "quoted":
             return { label: "Quote sent", tone: "amber" };
         case "accepted":
@@ -220,9 +220,9 @@ export function statusOf(approvalStatus: string, jobStatus?: string): { label: s
             if (jobStatus === "in_progress") return { label: "In progress", tone: "green" };
             return { label: "Confirmed", tone: "green" };
         case "denied":
-            return { label: "Denied", tone: "grey" };
+            return { label: "Not accepted", tone: "grey" };
         case "declined":
-            return { label: "Declined", tone: "grey" };
+            return { label: "Quote declined", tone: "grey" };
         case "expired":
             return { label: "Expired", tone: "grey" };
         case "cancelled":
@@ -290,7 +290,7 @@ export function AdminShell({
         <div className={styles.shell} id="top">
             <header className={styles.top}>
                 <a href={tabs ? "#overview" : "/admin"} className={styles.logo} aria-label="Lemmido admin dashboard">
-                    <Image src="/landing/logo-mark.svg" alt="" width={36} height={33}/>
+                    <Image src="/landing/logo-mark.png" alt="" width={44} height={33}/>
                     <span>Lemmido Admin</span>
                 </a>
                 <a href={tabs ? "#alerts" : "/admin#alerts"} className={base.bell} aria-label={bellLabel} title={bellLabel}>

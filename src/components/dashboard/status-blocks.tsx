@@ -3,10 +3,13 @@ import styles from "./status-blocks.module.css";
 
 // Two blocks for a booking, the same for the customer, the helper and admins:
 //  - Booking status: how the booking got (or didn't get) confirmed.
-//      Admin approval: Booked → Admin approved (quote sent) → Helper assigned →
-//                      Confirmed (customer paid), or Rejected / Declined / Expired
-//      Auto approval:  Booked → Payment received, or Expired
-//      Then, if it happened: Cancelled, Refunded
+//      Admin approval: Request submitted → Quote sent → Helper assigned → Confirmed (customer
+//                      paid), or Not accepted / Quote declined / Expired
+//      Auto approval:  Booked → Paid, or Expired
+//      Then, if it happened: Cancelled, Refunded / No refund
+//    Each step reads three ways: done in the past tense ("Paid"), current as what's
+//    happening or who needs to act ("Payment due" to the customer, "Awaiting payment"
+//    to staff), and upcoming as a plain noun ("Payment"). The icon shows which.
 //  - Live progress: the helper's steps on the day, from "Helper on the way" to
 //    "Back to base". Only the steps the service has show (no trip back on an
 //    airport transfer, "In service" only where the helper stays with them).
@@ -33,6 +36,17 @@ export type StatusBooking = {
 
 type State = "done" | "current" | "todo" | "stopped";
 type Step = { key: string; label: string; detail?: string | null; state: State };
+// `label`: once done (or stopped). `current` / `upcoming`: before that; each falls
+// back to the next (current → upcoming → label).
+type StepInput = {
+    key: string;
+    label: string;
+    current?: string;
+    upcoming?: string;
+    detail?: string | null;
+    done?: boolean;
+    stopped?: boolean;
+};
 
 // India time, where every job happens
 function when(iso: string | null | undefined) {
@@ -47,17 +61,19 @@ function when(iso: string | null | undefined) {
     });
 }
 
-// Done and stopped steps keep their state; the first open one is "current", the rest "todo"
-function withCurrent(steps: { key: string; label: string; detail?: string | null; done?: boolean; stopped?: boolean }[]): Step[] {
+// Done and stopped steps keep their state; the first open one is "current", the rest
+// "todo". A closed booking has nothing current before its end, except a refund still
+// on its way.
+function withCurrent(steps: StepInput[], closed: boolean): Step[] {
     let currentSet = false;
-    return steps.map((s) => {
+    return steps.map(({ current, upcoming, ...s }) => {
         if (s.stopped) return { ...s, state: "stopped" as const };
         if (s.done) return { ...s, state: "done" as const };
-        if (!currentSet) {
+        if (!currentSet && (!closed || s.key === "refunded")) {
             currentSet = true;
-            return { ...s, state: "current" as const };
+            return { ...s, label: current ?? upcoming ?? s.label, state: "current" as const };
         }
-        return { ...s, state: "todo" as const };
+        return { ...s, label: upcoming ?? s.label, state: "todo" as const };
     });
 }
 
@@ -67,34 +83,42 @@ export function bookingStatusSteps(b: StatusBooking, hasHelper: boolean, viewer:
     const s = b.approvalStatus;
     const you = viewer === "customer";
     const paid = s === "confirmed" || b.paymentStatus === "paid";
-    const steps: { key: string; label: string; detail?: string | null; done?: boolean; stopped?: boolean }[] = [
-        { key: "booked", label: "Booked", detail: when(b.createdAt), done: true },
+    const steps: StepInput[] = [
+        // A booking that needs pricing first is only a request until it's confirmed
+        { key: "booked", label: b.approvalMode === "admin" ? "Request submitted" : "Booked", detail: when(b.createdAt), done: true },
     ];
 
     if (b.approvalMode === "admin") {
         if (s === "denied") {
-            steps.push({ key: "rejected", label: "Rejected", detail: b.denialReason ?? "The booking wasn't accepted", stopped: true });
+            steps.push({ key: "rejected", label: you ? "Request declined" : "Not accepted", detail: b.denialReason, stopped: true });
         } else {
             const quoted = QUOTE_SENT.includes(s);
             steps.push({
                 key: "approved",
-                label: "Admin approved",
-                detail: quoted
-                    ? you ? "Quote sent to you" : "Quote sent to the customer"
-                    : s === "pending_approval" ? (you ? "Our team is checking the price" : "Waiting for an admin to price it") : null,
+                label: "Quote sent",
+                current: you ? "Preparing your quote" : "Needs a quote",
+                upcoming: "Quote",
                 done: quoted,
             });
             if (s === "declined") {
-                steps.push({ key: "declined", label: "Rejected", detail: you ? "You declined the quote" : "The customer declined the quote", stopped: true });
+                steps.push({ key: "declined", label: "Quote declined", detail: you ? "You declined the quote" : "The customer declined the quote", stopped: true });
             } else {
-                steps.push({ key: "helper", label: "Helper assigned", done: hasHelper && quoted });
+                steps.push({
+                    key: "helper",
+                    label: "Helper assigned",
+                    current: you ? "Assigning a helper" : "Needs a helper",
+                    upcoming: "Helper",
+                    done: hasHelper && quoted,
+                });
                 steps.push({
                     key: "confirmed",
                     label: "Confirmed",
+                    current: !you ? "Awaiting customer" : s === "quoted" ? "Review your quote" : s === "accepted" ? "Payment due" : undefined,
+                    upcoming: "Confirmation",
                     detail: paid
                         ? you ? "You paid" : "Customer paid"
-                        : s === "quoted" ? (you ? "Accept the quote and pay to confirm" : "Waiting for the customer to accept")
-                        : s === "accepted" ? (you ? "Waiting for your payment" : "Quote accepted, waiting for payment")
+                        : s === "quoted" ? (you ? "Accept the quote and pay to confirm" : "Waiting for the customer to accept the quote")
+                        : s === "accepted" && !you ? "Quote accepted, waiting for payment"
                         : null,
                     done: paid && s !== "expired",
                 });
@@ -103,8 +127,9 @@ export function bookingStatusSteps(b: StatusBooking, hasHelper: boolean, viewer:
     } else {
         steps.push({
             key: "paid",
-            label: "Payment received",
-            detail: paid ? null : s === "awaiting_payment" ? (you ? "Waiting for your payment" : "Waiting for the customer to pay") : null,
+            label: "Paid",
+            current: you ? "Payment due" : "Awaiting payment",
+            upcoming: "Payment",
             done: paid && s !== "expired",
         });
     }
@@ -116,16 +141,13 @@ export function bookingStatusSteps(b: StatusBooking, hasHelper: boolean, viewer:
     if (b.refund === "returned" || b.refund === "refunded") {
         steps.push({ key: "refunded", label: "Refunded", detail: you ? "The money goes back to your account" : "Money returned to the customer", done: true });
     } else if (b.refund === "due") {
-        steps.push({ key: "refunded", label: "Refunded", detail: you ? "Your refund is being processed automatically" : "Refund in progress: retried automatically", done: false });
+        steps.push({ key: "refunded", label: "Refunded", current: "Refund in progress", detail: you ? "Processed automatically" : "Retried automatically" });
     } else if (s === "cancelled" && b.paymentStatus === "paid") {
         // Paid, cancelled, and nothing going back: cancelled within 48 hours of the service
-        steps.push({ key: "refunded", label: "Not refunded", detail: "Cancelled within 48 hours of the service", stopped: true });
+        steps.push({ key: "refunded", label: "No refund", detail: "Cancelled within 48 hours of the service", stopped: true });
     }
 
-    const result = withCurrent(steps);
-    // A closed booking has nothing "current" before its end
-    const closed = ["denied", "declined", "expired", "cancelled"].includes(s);
-    return closed ? result.map((st) => (st.state === "current" && st.key !== "refunded" ? { ...st, state: "todo" } : st)) : result;
+    return withCurrent(steps, ["denied", "declined", "expired", "cancelled"].includes(s));
 }
 
 // The helper's steps, in plain words
