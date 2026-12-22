@@ -1,5 +1,7 @@
+import type { CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import ScrollReveal from "../components/landing/scroll-reveal";
 import ServicesGrid from "../components/landing/services-grid";
 import SiteHeader from "../components/landing/site-header";
 import {
@@ -48,16 +50,36 @@ const instagramPhotos = [
     "/landing/about-tablet.jpg",
 ];
 
+// Two columns that scroll vertically in opposite directions in the hero
+const heroColumns = [
+    [
+        { src: "/landing/nri.jpg", alt: "A young man abroad on a phone call, working on his laptop" },
+        { src: "/landing/driver.jpg", alt: "A smiling driver at the wheel with his passenger behind him" },
+        { src: "/landing/service-companion.jpg", alt: "An elderly couple out for a walk, arm in arm" },
+        { src: "/landing/service-airport.jpg", alt: "A plane at the airport gate" },
+    ],
+    [
+        { src: "/landing/mom-nri.jpg", alt: "A son home from abroad hugging his smiling mother in a Kerala garden" },
+        { src: "/landing/service-hospital.jpg", alt: "A helper with an elderly mother at a clinic visit" },
+        { src: "/landing/service-tour-family.jpg", alt: "A family posing together on a trip" },
+        { src: "/landing/about-tablet.jpg", alt: "An elderly couple looking at a tablet together" },
+    ],
+];
+
+// Stagger a [data-reveal] element by this many milliseconds
+const delay = (ms: number) => ({ "--reveal-delay": `${ms}ms` }) as CSSProperties;
+
 export default function Page() {
     return (
         <div className={styles.page}>
             <SiteHeader/>
+            <ScrollReveal/>
 
             <main>
                 {/* Hero */}
                 <section className={`${styles.hero} ${styles.tinted}`}>
                     <div className={`${styles.container} ${styles.heroInner}`}>
-                        <div className={styles.heroText}>
+                        <div className={styles.heroText} data-reveal>
                             <p className={styles.eyebrow}><span className={styles.red}>Lemmido</span>, your friend in hometown!</p>
                             <h1 className={styles.heroTitle}>
                                 You’re Far Away.<br/>
@@ -72,16 +94,28 @@ export default function Page() {
                                 Book your Service <Calendar size={14}/>
                             </a>
                         </div>
-                        <div className={styles.heroCollage}>
-                            <div className={`${styles.collagePhoto} ${styles.collageCaregiver}`}>
-                                <Image src="/landing/nri.jpg" alt="A young man abroad on a phone call, working on his laptop" fill sizes="(min-width: 960px) 160px, 45vw" priority/>
-                            </div>
-                            <div className={`${styles.collagePhoto} ${styles.collageDriver}`}>
-                                <Image src="/landing/driver.jpg" alt="A smiling driver at the wheel with his passenger behind him" fill sizes="(min-width: 960px) 160px, 45vw" priority/>
-                            </div>
-                            <div className={`${styles.collagePhoto} ${styles.collageTemple}`}>
-                                <Image src="/landing/mom-nri.jpg" alt="A son home from abroad hugging his smiling mother in a Kerala garden" fill sizes="(min-width: 960px) 160px, 45vw" priority/>
-                            </div>
+                        <div className={styles.heroCollage} data-reveal style={delay(150)}>
+                            {heroColumns.map((column, c) => (
+                                <div key={c} className={styles.collageColumn}>
+                                    <div className={`${styles.collageTrack} ${c === 1 ? styles.collageTrackDown : ""}`}>
+                                        {[0, 1].map((copy) => column.map((photo, i) => (
+                                            <div
+                                                key={`${copy}-${i}`}
+                                                className={`${styles.collagePhoto} ${i % 2 ? styles.collageShort : styles.collageTall}`}
+                                                aria-hidden={copy === 1 || undefined}
+                                            >
+                                                <Image
+                                                    src={photo.src}
+                                                    alt={copy === 1 ? "" : photo.alt}
+                                                    fill
+                                                    sizes="(min-width: 960px) 255px, 45vw"
+                                                    priority={copy === 0 && i < 2}
+                                                />
+                                            </div>
+                                        )))}
+                                    </div>
+                                </div>
+                            ))}
                         </div>
                     </div>
                 </section>
@@ -89,12 +123,14 @@ export default function Page() {
                 {/* Services */}
                 <section id="services" className={`${styles.section} ${styles.tinted}`}>
                     <div className={styles.container}>
-                        <p className={`${styles.eyebrow} ${styles.center}`}>Our Services</p>
-                        <h2 className={`${styles.h2} ${styles.center}`}>Services for Booking</h2>
-                        <ServicesGrid/>
+                        <p className={`${styles.eyebrow} ${styles.center}`} data-reveal>Our Services</p>
+                        <h2 className={`${styles.h2} ${styles.center}`} data-reveal style={delay(100)}>Services for Booking</h2>
+                        <div data-reveal style={delay(200)}>
+                            <ServicesGrid/>
+                        </div>
                         <ul className={styles.features}>
-                            {features.map(({ label, Icon }) => (
-                                <li key={label} className={styles.featureCard}>
+                            {features.map(({ label, Icon }, i) => (
+                                <li key={label} className={styles.featureCard} data-reveal style={delay(i * 100)}>
                                     <span className={styles.featureIcon}><Icon size={22}/></span>
                                     {label}
                                 </li>
@@ -106,7 +142,7 @@ export default function Page() {
                 {/* About */}
                 <section id="about" className={`${styles.section} ${styles.tinted}`}>
                     <div className={`${styles.container} ${styles.about}`}>
-                        <div className={styles.aboutPhotos}>
+                        <div className={styles.aboutPhotos} data-reveal>
                             <div className={`${styles.oval} ${styles.ovalLarge}`}>
                                 <Image src="/landing/mom-nri.jpg" alt="A son home from abroad hugging his smiling mother in a Kerala garden" fill sizes="(min-width: 960px) 340px, 50vw"/>
                             </div>
@@ -119,7 +155,7 @@ export default function Page() {
                                 </div>
                             </div>
                         </div>
-                        <div className={styles.aboutText}>
+                        <div className={styles.aboutText} data-reveal style={delay(150)}>
                             <p className={styles.eyebrow}>Our Story</p>
                             <h2 className={styles.h2}>Why We Started Lemmido</h2>
                             <p>
@@ -150,13 +186,13 @@ export default function Page() {
                 {/* Process */}
                 <section className={`${styles.section} ${styles.process}`}>
                     <div className={`${styles.container} ${styles.processInner}`}>
-                        <div className={styles.processIntro}>
+                        <div className={styles.processIntro} data-reveal>
                             <p className={styles.eyebrow}>Our Process</p>
                             <h2 className={styles.h2}>Simple Steps.<br/>Complete Peace of Mind.</h2>
                         </div>
                         <ol className={styles.steps}>
                             {steps.map((step, i) => (
-                                <li key={step.title}>
+                                <li key={step.title} data-reveal style={delay(100 + i * 120)}>
                                     {i < steps.length - 1 && (
                                         <svg className={styles.stepLine} viewBox="0 0 278 99" preserveAspectRatio="none" aria-hidden="true">
                                             <path d="M45 38Q103 115 218 71" vectorEffect="non-scaling-stroke"/>
@@ -178,9 +214,9 @@ export default function Page() {
                 {/* Testimonials */}
                 <section className={`${styles.section} ${styles.tinted}`}>
                     <div className={styles.container}>
-                        <p className={`${styles.eyebrow} ${styles.center}`}>Review’s from our members</p>
-                        <h2 className={`${styles.h2} ${styles.center}`}>What Our Client Say’s</h2>
-                        <div className={styles.review}>
+                        <p className={`${styles.eyebrow} ${styles.center}`} data-reveal>Review’s from our members</p>
+                        <h2 className={`${styles.h2} ${styles.center}`} data-reveal style={delay(100)}>What Our Client Say’s</h2>
+                        <div className={styles.review} data-reveal style={delay(200)}>
                             <div className={styles.reviewThumbs}>
                                 <div className={styles.reviewThumb}>
                                     <Image src="/landing/review-thumb.jpg" alt="" fill sizes="115px"/>
@@ -215,7 +251,7 @@ export default function Page() {
                 {/* Call to action */}
                 <section className={styles.cta}>
                     <Image src="/landing/cta-houseboat.jpg" alt="" fill sizes="100vw" className={styles.ctaBackground}/>
-                    <div className={`${styles.container} ${styles.ctaInner}`}>
+                    <div className={`${styles.container} ${styles.ctaInner}`} data-reveal>
                         <h2>You’re Far Away.<br/>We’re Right There.</h2>
                         <p>
                             Trusted local help for your parents in Kerala, from hospital visits and companionship to
@@ -229,7 +265,7 @@ export default function Page() {
 
                 {/* Newsletter */}
                 <div className={`${styles.container} ${styles.newsletterWrap}`}>
-                    <form className={styles.newsletter} action="#">
+                    <form className={styles.newsletter} action="#" data-reveal>
                         <h2>Subscribe for<br/>Latest Newsletter</h2>
                         <div className={styles.newsletterFields}>
                             <label className={styles.srOnly} htmlFor="newsletter-email">Email address</label>
@@ -242,7 +278,7 @@ export default function Page() {
 
             {/* Footer */}
             <footer id="contact" className={styles.footer}>
-                <div className={`${styles.container} ${styles.footerGrid}`}>
+                <div className={`${styles.container} ${styles.footerGrid}`} data-reveal>
                     <div className={styles.footerBrand}>
                         <Image src="/landing/logo.svg" alt="Lemmido" width={144} height={30} unoptimized/>
                         <p>We care while you’re away. Book companions, hospital visits, travel, and home help in Thiruvalla, all online.</p>

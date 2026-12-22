@@ -1733,3 +1733,186 @@
 .timeField .hint {
     max-width: 320px;
 }
+
+/* Service description beside the form: stacked under it on smaller screens, a
+   sticky column to its right on wide ones */
+
+.layout {
+    display: grid;
+    gap: 24px;
+    max-width: 845px;
+    margin: 0 auto;
+}
+
+.layout > .card {
+    width: 100%;
+    margin: 0;
+}
+
+@media (min-width: 1100px) {
+    .layout {
+        grid-template-columns: minmax(0, 845px) 340px;
+        align-items: start;
+        max-width: 1209px;
+    }
+
+    .aside {
+        position: sticky;
+        top: 32px;
+    }
+}
+
+.aside {
+    overflow: hidden;
+    border-radius: 24px;
+    background: #fff;
+    box-shadow: 0 17px 46px rgba(92, 99, 107, 0.08);
+}
+
+.asidePhoto {
+    position: relative;
+    height: 190px;
+}
+
+.asidePhoto img {
+    object-fit: cover;
+}
+
+.asideTag {
+    position: absolute;
+    left: 16px;
+    bottom: 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.92);
+    color: var(--red);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.asideTagIcon {
+    width: 14px;
+    height: 14px;
+}
+
+.asideBody {
+    padding: 22px 24px 24px;
+}
+
+.asideTitle {
+    margin: 0 0 8px;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
+}
+
+.asideText {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--muted);
+}
+
+.asideHeading {
+    margin: 22px 0 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.asideChecks,
+.asideSteps {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--muted);
+}
+
+.asideChecks li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.asideChecks svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    padding: 2px;
+    border-radius: 50%;
+    background: rgba(135, 46, 124, 0.1);
+    fill: none;
+    stroke: var(--red);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.asideSteps {
+    counter-reset: aside-step;
+}
+
+.asideSteps li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    counter-increment: aside-step;
+}
+
+.asideSteps li::before {
+    content: counter(aside-step);
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--red);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.asideHelp {
+    margin-top: 22px;
+    padding: 16px;
+    border-radius: 16px;
+    background: #f8f1f7;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--muted);
+}
+
+.asideHelp p {
+    margin: 0 0 12px;
+}
+
+.asideHelp strong {
+    display: block;
+    color: var(--text);
+}
+
+.asideButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    border-radius: 999px;
+    background: var(--red);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.15s;
+}
+
+.asideButton:hover {
+    background: var(--pink);
+}

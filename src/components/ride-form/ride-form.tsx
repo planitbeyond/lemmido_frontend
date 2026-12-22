@@ -18,6 +18,7 @@ import PlaceSearch from "./place-search";
 import RideMap from "./ride-map";
 import { QuoteSubmitted, accountDetails, COUNTRY_CODES, EMPTY_DETAILS, AirportDirectionIcon, PlaceIcon, ServiceIcon, StepHeading, Stepper, WHO_FOR, type Details, type WhoFor } from "./booking-shared";
 import { useTrip, type Quote, type Trip, type VehicleSource } from "./use-trip";
+import ServiceAside from "./service-aside";
 import styles from "./booking-wizard.module.css";
 
 type Ride = {
@@ -710,6 +711,7 @@ function RideFormSteps({ kind, draft }: Props & { draft: Draft | null }) {
 
     return (
         <div className={styles.page}>
+            <div className={styles.layout}>
             <div className={styles.card}>
                 <div className={styles.top}>
                     <Image src="/booking/logo.svg" alt="Lemmido" width={86} height={17}/>
@@ -1288,6 +1290,8 @@ function RideFormSteps({ kind, draft }: Props & { draft: Draft | null }) {
                         )}
                     </div>
                 </form>
+            </div>
+            <ServiceAside service={kind}/>
             </div>
         </div>
     );

@@ -9,6 +9,7 @@ import { accountDetails, COUNTRY_CODES, EMPTY_DETAILS, PlaceIcon, StepHeading, S
 import { type PickedLocation } from "../ride-form/kerala";
 import PlaceSearch from "../ride-form/place-search";
 import RideMap from "../ride-form/ride-map";
+import ServiceAside from "../ride-form/service-aside";
 import styles from "../ride-form/booking-wizard.module.css";
 
 // Property management booking (Figma "Tell us about the property?"). Only the first
@@ -98,6 +99,7 @@ export default function PropertyForm() {
 
     return (
         <div className={styles.page}>
+            <div className={styles.layout}>
             <div className={styles.card}>
                 <div className={styles.top}>
                     <Image src="/booking/logo.svg" alt="Lemmido" width={86} height={17}/>
@@ -254,6 +256,8 @@ export default function PropertyForm() {
                         </button>
                     </div>
                 </form>
+            </div>
+            <ServiceAside service={"property"}/>
             </div>
         </div>
     );

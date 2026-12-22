@@ -504,33 +504,69 @@
     position: relative;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    grid-template-rows: 150px 120px;
     gap: 10px;
+    height: 280px;
+    overflow: hidden;
+    /* Fade the photos out at the top and bottom edges */
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 78%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 78%, transparent 100%);
+}
+
+.collageColumn {
+    position: relative;
+    overflow: hidden;
+}
+
+/* Each track holds its photos twice; sliding by -50% loops seamlessly */
+.collageTrack {
+    display: flex;
+    flex-direction: column;
+    animation: collageUp 28s linear infinite;
+    will-change: transform;
+}
+
+.collageTrackDown {
+    animation-name: collageDown;
+}
+
+.heroCollage:hover .collageTrack {
+    animation-play-state: paused;
+}
+
+@keyframes collageUp {
+    from { transform: translateY(0); }
+    to { transform: translateY(-50%); }
+}
+
+@keyframes collageDown {
+    from { transform: translateY(-50%); }
+    to { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .collageTrack {
+        animation: none;
+    }
 }
 
 .collagePhoto {
     position: relative;
+    flex: none;
     overflow: hidden;
     border-radius: 12px;
+    margin-bottom: 10px;
 }
 
 .collagePhoto img {
     object-fit: cover;
 }
 
-.collageCaregiver {
-    grid-column: 1;
-    grid-row: 1;
+.collageTall {
+    height: 150px;
 }
 
-.collageDriver {
-    grid-column: 1;
-    grid-row: 2;
-}
-
-.collageTemple {
-    grid-column: 2;
-    grid-row: 1 / span 2;
+.collageShort {
+    height: 120px;
 }
 
 /* About */
@@ -591,7 +627,7 @@
 
 /* Phones and tablets: cards wrap and centre, so an odd last card sits in the middle of its row */
 .serviceGrid {
-    --cols: 2;
+    --cols: 1;
     --gap: 12px;
     display: flex;
     flex-wrap: wrap;
@@ -600,11 +636,18 @@
     margin-top: 28px;
 }
 
+/* Photo on one side; name, details and Book button on the other. A mirrored card has
+   its photo on the right, Book on the left and its backing card tilted the other way.
+   Which cards mirror depends on how many fit in a row (one row in two mirrors). */
 .serviceCard {
+    --dir: row;
+    --book: flex-end;
+    --tilt: -1;
     display: flex;
-    flex-direction: column;
+    flex-direction: var(--dir);
+    gap: 12px;
     width: calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols));
-    padding: 6px 6px 8px;
+    padding: 6px;
     border-radius: 14px;
     background: #fff;
     box-shadow: var(--card-shadow);
@@ -634,21 +677,60 @@
     .serviceCard:focus-within {
         transform: none;
     }
+
+    .serviceImage::before {
+        transition: none;
+    }
 }
 
 .serviceImage {
     position: relative;
-    height: 90px;
-    overflow: hidden;
+    isolation: isolate;
+    flex: 0 0 42%;
+    min-height: 130px;
     border-radius: 8px;
 }
 
+/* A tinted card tucked behind the photo, peeking out at a slight tilt; it tilts a
+   little further when the card is pointed at */
+.serviceImage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: #ecd3e8;
+    transform: rotate(calc(var(--tilt) * 4deg));
+    transition: transform 0.3s ease, background-color 0.3s ease;
+}
+
+.serviceCard:hover .serviceImage::before,
+.serviceCard:focus-within .serviceImage::before {
+    background: #fff;
+    transform: rotate(calc(var(--tilt) * 7deg));
+}
+
+.serviceBody {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    padding: 8px 6px 4px;
+}
+
+.serviceCard:nth-child(even) {
+    --dir: row-reverse;
+    --book: flex-start;
+    --tilt: 1;
+}
+
 .serviceImage img {
+    border-radius: inherit;
     object-fit: cover;
 }
 
 .serviceCard h3 {
-    margin: 10px 4px 4px;
+    margin: 0 0 4px;
     font-size: 14px;
     font-weight: 500;
     line-height: 1.25;
@@ -656,31 +738,22 @@
 
 .serviceCard p {
     flex: 1;
-    margin: 0 4px;
+    margin: 0;
     font-size: 11px;
     line-height: 1.6;
     color: var(--body);
 }
 
-/* Slider arrows: desktop only, where the cards are in one row */
-.serviceArrows {
-    display: none;
-}
-
-.serviceArrows button:disabled {
-    opacity: 0.4;
-    cursor: default;
-}
-
-/* "Book a Driver →": full width at the foot of the card */
+/* "Book →": at the foot of the card, on the side away from the photo */
 .serviceButton {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
+    align-self: var(--book);
     min-height: 32px;
     margin-top: 12px;
-    padding: 6px 10px;
+    padding: 6px 16px;
     border-radius: 999px;
     background: var(--red);
     color: #fff;
@@ -1094,8 +1167,22 @@
 
 @media (min-width: 640px) {
     .serviceGrid {
-        --cols: 3;
+        --cols: 2;
         --gap: 16px;
+    }
+
+    /* Two to a row: the 2nd row (and every other one after) mirrors */
+    .serviceCard:nth-child(even) {
+        --dir: row;
+        --book: flex-end;
+        --tilt: -1;
+    }
+
+    .serviceCard:nth-child(4n + 3),
+    .serviceCard:nth-child(4n + 4) {
+        --dir: row-reverse;
+        --book: flex-start;
+        --tilt: 1;
     }
 
     .features {
@@ -1205,15 +1292,21 @@
     .heroCollage {
         flex: none;
         width: 540px;
+        height: 530px;
         grid-template-columns: 255px 255px;
-        grid-template-rows: 300px 230px;
         gap: 30px;
     }
 
-    .collageTemple {
-        grid-row: 1 / span 2;
-        align-self: center;
-        height: 400px;
+    .collagePhoto {
+        margin-bottom: 30px;
+    }
+
+    .collageTall {
+        height: 300px;
+    }
+
+    .collageShort {
+        height: 230px;
     }
 
     .about {
@@ -1240,63 +1333,57 @@
         font-size: 14px;
     }
 
-    /* One row at the five-across size, sliding sideways for the rest. The padding leaves
-       room for a card's lift and shadow, which the scroll box would otherwise clip; the
-       negative margin keeps the cards lined up with the container. */
+    /* Three across, all six cards in two rows; the 2nd row mirrors the 1st */
     .serviceGrid {
-        --cols: 5;
-        --gap: 20px;
-        flex-wrap: nowrap;
-        justify-content: flex-start;
-        margin: 22px -12px 0;
-        padding: 14px 12px 24px;
-        overflow-x: auto;
-        scroll-snap-type: x mandatory;
-        scroll-padding-inline: 12px;
-        scrollbar-width: none;
+        --cols: 3;
+        --gap: 24px;
+        margin-top: 36px;
     }
 
-    .serviceGrid::-webkit-scrollbar {
-        display: none;
+    .serviceCard:nth-child(n) {
+        --dir: row;
+        --book: flex-end;
+        --tilt: -1;
     }
 
-    .serviceGrid > .serviceCard {
-        flex: none;
-        scroll-snap-align: start;
+    .serviceCard:nth-child(n + 4) {
+        --dir: row-reverse;
+        --book: flex-start;
+        --tilt: 1;
     }
 
-    .serviceArrows {
-        display: flex;
-        justify-content: flex-end;
-        gap: 10px;
-        margin-top: 4px;
-    }
-
+    /* Every card the same height */
     .serviceCard {
-        padding: 10px 10px 12px;
+        gap: 16px;
+        height: 230px;
+        padding: 10px;
         border-radius: 16px;
     }
 
     .serviceImage {
-        height: 150px;
+        flex-basis: 47%;
+        min-height: 0;
         border-radius: 10px;
     }
 
+    .serviceBody {
+        padding: 14px 4px 4px;
+    }
+
     .serviceCard h3 {
-        margin: 16px 6px 8px;
+        margin: 0 0 10px;
         font-size: 18px;
     }
 
     .serviceCard p {
-        margin: 0 6px;
         font-size: 13px;
     }
 
     .serviceButton {
-        min-height: 42px;
-        margin-top: 20px;
+        min-height: 38px;
+        margin-top: 12px;
         gap: 5px;
-        padding: 6px;
+        padding: 6px 20px;
         font-size: 12px;
     }
 
@@ -1518,4 +1605,30 @@
 .ink {
     color: var(--ink);
     font-weight: 700;
+}
+
+/* Scroll reveal: sections fade and rise into place (see scroll-reveal.tsx) */
+
+@media (scripting: enabled) {
+    .page [data-reveal] {
+        opacity: 0;
+        transform: translateY(36px);
+        transition:
+            opacity 0.8s ease,
+            transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+        transition-delay: var(--reveal-delay, 0ms);
+    }
+
+    .page [data-reveal][data-revealed] {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .page [data-reveal] {
+        opacity: 1;
+        transform: none;
+        transition: none;
+    }
 }
