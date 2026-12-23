@@ -50,19 +50,18 @@ const instagramPhotos = [
     "/landing/about-tablet.jpg",
 ];
 
-// Two columns that scroll vertically in opposite directions in the hero
+// Two columns that scroll vertically in opposite directions in the hero; every photo
+// shows a Lemmido helper with a family
 const heroColumns = [
     [
-        { src: "/landing/nri.jpg", alt: "A young man abroad on a phone call, working on his laptop" },
-        { src: "/landing/driver.jpg", alt: "A smiling driver at the wheel with his passenger behind him" },
-        { src: "/landing/service-companion.jpg", alt: "An elderly couple out for a walk, arm in arm" },
-        { src: "/landing/service-airport.jpg", alt: "A plane at the airport gate" },
+        { src: "/landing/companion-paperwork.webp", alt: "A companion helping an elderly man fill in a form" },
+        { src: "/landing/trip-helper.webp", alt: "A son and his mother outside their Kerala home while a helper loads their luggage into the car" },
+        { src: "/landing/hospital-visit-helper.webp", alt: "A helper with an elderly woman talking with her doctor at a clinic" },
     ],
     [
-        { src: "/landing/mom-nri.jpg", alt: "A son home from abroad hugging his smiling mother in a Kerala garden" },
-        { src: "/landing/service-hospital.jpg", alt: "A helper with an elderly mother at a clinic visit" },
-        { src: "/landing/service-tour-family.jpg", alt: "A family posing together on a trip" },
-        { src: "/landing/about-tablet.jpg", alt: "An elderly couple looking at a tablet together" },
+        { src: "/landing/helper-tea-garden.webp", alt: "A smiling helper with children laughing among the bushes of a tea garden" },
+        { src: "/landing/driver-kerala.jpg", alt: "A smiling driver holding the car door open outside a Kerala home" },
+        { src: "/landing/tour-helper-hills.webp", alt: "A helper with two smiling elderly women on a hilltop in Kerala" },
     ],
 ];
 
@@ -144,7 +143,7 @@ export default function Page() {
                     <div className={`${styles.container} ${styles.about}`}>
                         <div className={styles.aboutPhotos} data-reveal>
                             <div className={`${styles.oval} ${styles.ovalLarge}`}>
-                                <Image src="/landing/mom-nri.jpg" alt="A son home from abroad hugging his smiling mother in a Kerala garden" fill sizes="(min-width: 960px) 340px, 50vw"/>
+                                <Image src="/landing/companion-paperwork.webp" alt="A Lemmido helper in an office, helping an elderly man fill in a form" fill sizes="(min-width: 960px) 340px, 50vw"/>
                             </div>
                             <div className={styles.aboutStack}>
                                 <div className={`${styles.oval} ${styles.ovalSmall}`}>

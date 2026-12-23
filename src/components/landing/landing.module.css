@@ -638,7 +638,8 @@
 
 /* Photo on one side; name, details and Book button on the other. A mirrored card has
    its photo on the right, Book on the left and its backing card tilted the other way.
-   Which cards mirror depends on how many fit in a row (one row in two mirrors). */
+   Every second card mirrors on phones and tablets (the right-hand column there); on
+   desktop, three to a row, the whole 2nd row mirrors the 1st. */
 .serviceCard {
     --dir: row;
     --book: flex-end;
@@ -646,7 +647,8 @@
     display: flex;
     flex-direction: var(--dir);
     gap: 12px;
-    width: calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols));
+    /* --span: a share of the row, in card widths (1 = an even split) */
+    width: calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols) * var(--span, 1));
     padding: 6px;
     border-radius: 14px;
     background: #fff;
@@ -1171,20 +1173,6 @@
         --gap: 16px;
     }
 
-    /* Two to a row: the 2nd row (and every other one after) mirrors */
-    .serviceCard:nth-child(even) {
-        --dir: row;
-        --book: flex-end;
-        --tilt: -1;
-    }
-
-    .serviceCard:nth-child(4n + 3),
-    .serviceCard:nth-child(4n + 4) {
-        --dir: row-reverse;
-        --book: flex-start;
-        --tilt: 1;
-    }
-
     .features {
         grid-template-columns: repeat(4, 1fr);
     }
@@ -1333,7 +1321,7 @@
         font-size: 14px;
     }
 
-    /* Three across, all six cards in two rows; the 2nd row mirrors the 1st */
+    /* Three to a row, in two rows; the 2nd row mirrors the 1st */
     .serviceGrid {
         --cols: 3;
         --gap: 24px;
@@ -1352,6 +1340,23 @@
         --tilt: 1;
     }
 
+    /* Row 2: Guided tour wider, Hospital visit and Property Checker narrower (the
+       spans still add up to 3, so the row stays the same width) */
+    .serviceCard:nth-child(4) {
+        --span: 1.3;
+    }
+
+    .serviceCard:nth-child(5),
+    .serviceCard:nth-child(6) {
+        --span: 0.85;
+    }
+
+    /* The middle card of each row sits a little higher than the ones beside it */
+    .serviceCard:nth-child(3n + 1),
+    .serviceCard:nth-child(3n) {
+        margin-top: 28px;
+    }
+
     /* Every card the same height */
     .serviceCard {
         gap: 16px;
@@ -1361,7 +1366,7 @@
     }
 
     .serviceImage {
-        flex-basis: 47%;
+        flex-basis: 42%;
         min-height: 0;
         border-radius: 10px;
     }

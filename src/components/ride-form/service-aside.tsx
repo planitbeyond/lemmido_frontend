@@ -7,8 +7,8 @@ import styles from "./booking-wizard.module.css";
 const SERVICES: Record<ServiceIconName, { title: string; image: string; alt: string; text: string; included: string[] }> = {
     companion: {
         title: "Companion",
-        image: "/landing/service-companion.jpg",
-        alt: "An elderly couple out for a walk, arm in arm",
+        image: "/landing/companion-paperwork.webp",
+        alt: "A companion helping an elderly man fill in a form",
         text: "A friendly, verified companion for your parents’ errands and outings. We take them there, stay by their side, and bring them home.",
         included: [
             "Pickup from home and drop back",
@@ -19,8 +19,8 @@ const SERVICES: Record<ServiceIconName, { title: string; image: string; alt: str
     },
     driver: {
         title: "Driver",
-        image: "/landing/driver.jpg",
-        alt: "A smiling driver at the wheel with his passenger behind him",
+        image: "/landing/driver-kerala.jpg",
+        alt: "A smiling driver holding the car door open outside a Kerala home",
         text: "A careful, verified driver for any journey, in your own car or ours, for a few hours or several days.",
         included: [
             "Verified, experienced drivers",
@@ -31,8 +31,8 @@ const SERVICES: Record<ServiceIconName, { title: string; image: string; alt: str
     },
     hospital_visit: {
         title: "Hospital visit",
-        image: "/landing/service-hospital.jpg",
-        alt: "A helper with an elderly mother at a clinic visit",
+        image: "/landing/hospital-visit-helper.webp",
+        alt: "A helper with an elderly woman talking with her doctor at a clinic",
         text: "Check-ups, tests and appointments, with someone by their side from the moment they leave home until they’re back.",
         included: [
             "Pickup from home and drop back",
@@ -43,8 +43,8 @@ const SERVICES: Record<ServiceIconName, { title: string; image: string; alt: str
     },
     airport_transfer: {
         title: "Airport transfer",
-        image: "/landing/service-airport.jpg",
-        alt: "A plane at the airport gate",
+        image: "/landing/hero-airport-pickup.jpg",
+        alt: "Suitcases loaded into a car's open boot at the airport, a plane taking off behind",
         text: "To or from the airport, on time, with a careful driver, so arriving home or flying out is one less thing to worry about.",
         included: [
             "Pickup or drop at the airport",
