@@ -500,8 +500,7 @@
     color: var(--body);
 }
 
-/* Phones and tablets: a still collage, two photos stacked on the left and one tall
-   photo on the right. Desktop turns the columns into the scrolling, faded marquee. */
+/* Two columns of photos scrolling in opposite directions, faded at the top and bottom */
 .heroCollage {
     position: relative;
     display: grid;
@@ -509,6 +508,8 @@
     gap: 10px;
     height: 280px;
     overflow: hidden;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 78%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 78%, transparent 100%);
 }
 
 .collageColumn {
@@ -516,15 +517,20 @@
     overflow: hidden;
 }
 
-/* Each track holds its photos twice; on desktop, sliding by -50% loops seamlessly */
+/* Each track holds its photos twice; sliding by -50% loops seamlessly */
 .collageTrack {
     display: flex;
     flex-direction: column;
+    animation: collageUp 28s linear infinite;
+    will-change: transform;
 }
 
-/* The right column's first photo fills the collage's full height */
-.collageTrackDown > .collagePhoto:first-child {
-    height: 100%;
+.collageTrackDown {
+    animation-name: collageDown;
+}
+
+.heroCollage:hover .collageTrack {
+    animation-play-state: paused;
 }
 
 @keyframes collageUp {
@@ -618,7 +624,6 @@
 
 /* Phones and tablets: cards wrap and centre, so an odd last card sits in the middle of its row */
 .serviceGrid {
-    --cols: 1;
     --gap: 12px;
     display: flex;
     flex-wrap: wrap;
@@ -629,8 +634,7 @@
 
 /* Photo on one side; name, details and Book button on the other. A mirrored card has
    its photo on the right, Book on the left and its backing card tilted the other way.
-   Every second card mirrors on phones and tablets (the right-hand column there); on
-   desktop, three to a row, the whole 2nd row mirrors the 1st. */
+   One card per row, and every second card mirrors. */
 .serviceCard {
     --dir: row;
     --book: flex-end;
@@ -638,8 +642,7 @@
     display: flex;
     flex-direction: var(--dir);
     gap: 12px;
-    /* --span: a share of the row, in card widths (1 = an even split) */
-    width: calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols) * var(--span, 1));
+    width: 100%;
     padding: 6px;
     border-radius: 14px;
     background: #fff;
@@ -656,8 +659,8 @@
     box-shadow: 0 14px 30px rgba(135, 46, 124, 0.16);
 }
 
-.serviceCard:hover p,
-.serviceCard:focus-within p {
+.serviceCard:hover .serviceText,
+.serviceCard:focus-within .serviceText {
     color: rgba(60, 10, 55, 0.75);
 }
 
@@ -729,12 +732,54 @@
     line-height: 1.25;
 }
 
-.serviceCard p {
-    flex: 1;
+/* The service's name, small and purple above the headline */
+.serviceTag {
+    margin: 0 0 4px;
+    color: var(--red);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.serviceCard .serviceText {
     margin: 0;
     font-size: 11px;
     line-height: 1.6;
     color: var(--body);
+}
+
+/* What's included: a short checklist under the description */
+.serviceIncluded {
+    display: grid;
+    gap: 4px;
+    margin: 8px 0 12px;
+    padding: 0;
+    list-style: none;
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--body);
+}
+
+.serviceIncluded li {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+}
+
+.serviceIncluded svg {
+    flex: none;
+    width: 13px;
+    height: 13px;
+    margin-top: 1px;
+    padding: 1px;
+    border-radius: 50%;
+    background: rgba(135, 46, 124, 0.12);
+    fill: none;
+    stroke: var(--red);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
 
 /* "Book →": at the foot of the card, on the side away from the photo */
@@ -745,7 +790,7 @@
     gap: 6px;
     align-self: var(--book);
     min-height: 32px;
-    margin-top: 12px;
+    margin-top: auto;
     padding: 6px 16px;
     border-radius: 999px;
     background: var(--red);
@@ -1160,8 +1205,7 @@
 
 @media (min-width: 640px) {
     .serviceGrid {
-        --cols: 2;
-        --gap: 16px;
+        --gap: 20px;
     }
 
     .features {
@@ -1274,26 +1318,6 @@
         height: 530px;
         grid-template-columns: 255px 255px;
         gap: 30px;
-        /* Fade the photos out at the top and bottom edges */
-        -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 78%, transparent 100%);
-        mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 78%, transparent 100%);
-    }
-
-    .collageTrack {
-        animation: collageUp 28s linear infinite;
-        will-change: transform;
-    }
-
-    .collageTrackDown {
-        animation-name: collageDown;
-    }
-
-    .collageTrackDown > .collagePhoto:first-child {
-        height: 300px;
-    }
-
-    .heroCollage:hover .collageTrack {
-        animation-play-state: paused;
     }
 
     .collagePhoto {
@@ -1332,69 +1356,68 @@
         font-size: 14px;
     }
 
-    /* Three to a row, in two rows; the 2nd row mirrors the 1st */
+    /* One big card per row */
     .serviceGrid {
-        --cols: 3;
-        --gap: 24px;
-        margin-top: 36px;
+        --gap: 28px;
+        margin-top: 40px;
     }
 
-    .serviceCard:nth-child(n) {
-        --dir: row;
-        --book: flex-end;
-        --tilt: -1;
-    }
-
-    .serviceCard:nth-child(n + 4) {
-        --dir: row-reverse;
-        --book: flex-start;
-        --tilt: 1;
-    }
-
-    /* Row 2: Guided tour wider, Hospital visit and Property Checker narrower (the
-       spans still add up to 3, so the row stays the same width) */
-    .serviceCard:nth-child(4) {
-        --span: 1.3;
-    }
-
-    .serviceCard:nth-child(5),
-    .serviceCard:nth-child(6) {
-        --span: 0.85;
-    }
-
-    /* Every card the same height */
+    /* Big cards, the full width of the page */
     .serviceCard {
-        gap: 16px;
-        height: 230px;
-        padding: 10px;
-        border-radius: 16px;
+        gap: 32px;
+        min-height: 320px;
+        padding: 14px;
+        border-radius: 24px;
     }
 
     .serviceImage {
-        flex-basis: 50%;
+        flex-basis: 48%;
         min-height: 0;
-        border-radius: 10px;
+        border-radius: 18px;
     }
 
     .serviceBody {
-        padding: 14px 4px 4px;
+        justify-content: center;
+        padding: 20px 24px 16px;
+    }
+
+    .serviceTag {
+        margin-bottom: 6px;
+        font-size: 12px;
     }
 
     .serviceCard h3 {
-        margin: 0 0 10px;
-        font-size: 18px;
+        margin: 0 0 8px;
+        font-size: 26px;
+        font-weight: 600;
+        line-height: 1.2;
     }
 
-    .serviceCard p {
+    .serviceCard .serviceText {
+        max-width: 420px;
+        font-size: 14px;
+        line-height: 1.5;
+    }
+
+    .serviceIncluded {
+        gap: 8px;
+        margin: 16px 0 20px;
         font-size: 13px;
     }
 
+    .serviceIncluded svg {
+        width: 16px;
+        height: 16px;
+        margin-top: 0;
+        padding: 2px;
+    }
+
     .serviceButton {
-        min-height: 38px;
-        margin-top: 12px;
-        gap: 5px;
-        padding: 6px 20px;
-        font-size: 12px;
+        min-height: 42px;
+        margin-top: 0;
+        gap: 6px;
+        padding: 6px 26px;
+        font-size: 14px;
     }
 
     .circleButton,
@@ -1643,7 +1666,7 @@
     }
 }
 
-/* Last, so it beats the desktop marquee animation */
+/* Still photos for visitors who turn motion off */
 @media (prefers-reduced-motion: reduce) {
     .collageTrack {
         animation: none;
