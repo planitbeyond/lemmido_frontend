@@ -44,18 +44,18 @@ const services: { href: string; title: string; text: string; image: string }[] =
 
 // All six services as cards, in this order: Driver, Airport transfer, Companion,
 // Guided tour, Hospital visit, Property Checker. On desktop they sit three to a row,
-// with the middle card of each row raised a little above the two beside it. The 2nd
-// row mirrors the 1st (photo on the right, Book on the left), and in it Guided tour is
-// wider and Hospital visit and Property Checker narrower. Tablets show two to a
-// row, mirrored about the centre, and phones one per row, alternating sides. A card
-// lifts and fills with the light purple-to-pink gradient on hover or keyboard focus.
+// all lined up. The 2nd row mirrors the 1st (photo on the right, Book on the left),
+// and in it Guided tour is wider and Hospital visit and Property Checker narrower.
+// Tablets show two to a row, mirrored about the centre, and phones one per row,
+// alternating sides. A card lifts and fills with the light purple-to-pink gradient on
+// hover or keyboard focus.
 export default function ServicesGrid() {
     return (
         <ul className={styles.serviceGrid}>
             {services.map((service) => (
                 <li key={service.title} className={styles.serviceCard}>
                     <div className={styles.serviceImage}>
-                        <Image src={service.image} alt="" fill loading="eager" sizes="(min-width: 960px) 160px, (min-width: 640px) 20vw, 40vw"/>
+                        <Image src={service.image} alt="" fill loading="eager" sizes="(min-width: 960px) 230px, (min-width: 640px) 24vw, 46vw"/>
                     </div>
                     <div className={styles.serviceBody}>
                         <h3>{service.title}</h3>

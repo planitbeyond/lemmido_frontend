@@ -500,6 +500,8 @@
     color: var(--body);
 }
 
+/* Phones and tablets: a still collage, two photos stacked on the left and one tall
+   photo on the right. Desktop turns the columns into the scrolling, faded marquee. */
 .heroCollage {
     position: relative;
     display: grid;
@@ -507,9 +509,6 @@
     gap: 10px;
     height: 280px;
     overflow: hidden;
-    /* Fade the photos out at the top and bottom edges */
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 78%, transparent 100%);
-    mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 78%, transparent 100%);
 }
 
 .collageColumn {
@@ -517,20 +516,15 @@
     overflow: hidden;
 }
 
-/* Each track holds its photos twice; sliding by -50% loops seamlessly */
+/* Each track holds its photos twice; on desktop, sliding by -50% loops seamlessly */
 .collageTrack {
     display: flex;
     flex-direction: column;
-    animation: collageUp 28s linear infinite;
-    will-change: transform;
 }
 
-.collageTrackDown {
-    animation-name: collageDown;
-}
-
-.heroCollage:hover .collageTrack {
-    animation-play-state: paused;
+/* The right column's first photo fills the collage's full height */
+.collageTrackDown > .collagePhoto:first-child {
+    height: 100%;
 }
 
 @keyframes collageUp {
@@ -543,11 +537,6 @@
     to { transform: translateY(0); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .collageTrack {
-        animation: none;
-    }
-}
 
 .collagePhoto {
     position: relative;
@@ -571,9 +560,11 @@
 
 /* About */
 
+/* Phones and tablets: the story first, its photos under it. Desktop puts the photos
+   on the left, beside the text. */
 .about {
     display: flex;
-    flex-direction: column;
+    flex-direction: column-reverse;
     gap: 32px;
 }
 
@@ -688,7 +679,7 @@
 .serviceImage {
     position: relative;
     isolation: isolate;
-    flex: 0 0 42%;
+    flex: 0 0 46%;
     min-height: 130px;
     border-radius: 8px;
 }
@@ -1283,6 +1274,26 @@
         height: 530px;
         grid-template-columns: 255px 255px;
         gap: 30px;
+        /* Fade the photos out at the top and bottom edges */
+        -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 78%, transparent 100%);
+        mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 78%, transparent 100%);
+    }
+
+    .collageTrack {
+        animation: collageUp 28s linear infinite;
+        will-change: transform;
+    }
+
+    .collageTrackDown {
+        animation-name: collageDown;
+    }
+
+    .collageTrackDown > .collagePhoto:first-child {
+        height: 300px;
+    }
+
+    .heroCollage:hover .collageTrack {
+        animation-play-state: paused;
     }
 
     .collagePhoto {
@@ -1351,12 +1362,6 @@
         --span: 0.85;
     }
 
-    /* The middle card of each row sits a little higher than the ones beside it */
-    .serviceCard:nth-child(3n + 1),
-    .serviceCard:nth-child(3n) {
-        margin-top: 28px;
-    }
-
     /* Every card the same height */
     .serviceCard {
         gap: 16px;
@@ -1366,7 +1371,7 @@
     }
 
     .serviceImage {
-        flex-basis: 42%;
+        flex-basis: 50%;
         min-height: 0;
         border-radius: 10px;
     }
@@ -1635,5 +1640,12 @@
         opacity: 1;
         transform: none;
         transition: none;
+    }
+}
+
+/* Last, so it beats the desktop marquee animation */
+@media (prefers-reduced-motion: reduce) {
+    .collageTrack {
+        animation: none;
     }
 }
