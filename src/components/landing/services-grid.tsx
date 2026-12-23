@@ -1,56 +1,49 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "./icons";
-import { SERVICE_INCLUDED, type IncludedService } from "../service-included";
 import styles from "./landing.module.css";
 
-const services: { id: IncludedService; href: string; headline: string; title: string; text: string; image: string }[] = [
+const services: { href: string; headline: string; title: string; text: string; image: string }[] = [
     {
-        id: "driver",
         href: "/driver",
         headline: "Get there safely, every time",
         title: "Driver",
-        text: "A careful driver, in your car or ours.",
+        text: "A careful, verified driver for any journey, in your car or ours. Book by the hour or for several days, and follow every trip live.",
         image: "/landing/driver-kerala.jpg",
     },
     {
-        id: "airport_transfer",
         href: "/airport_transfer",
         headline: "Arrivals and departures, sorted",
         title: "Airport transfer",
-        text: "To or from the airport, on time, with a careful driver.",
+        text: "On-time pickups and drops at the airport, with a careful, verified driver. Track the journey live, wherever you are.",
         image: "/landing/hero-airport-pickup.jpg",
     },
     {
-        id: "companion",
         href: "/companion",
         headline: "A friend by their side",
         title: "Companion",
-        text: "We take you there, stay by your side, and bring you home.",
+        text: "We take your parents there, stay by their side, and bring them home. Help with shopping and errands, with updates sent to you.",
         image: "/landing/companion-paperwork.webp",
     },
     {
-        id: "guided_tour",
         href: "/guided_tours",
         headline: "Trips they’ll always remember",
         title: "Guided tour",
-        text: "Pilgrimages and trips, with someone looking after you.",
+        text: "Pilgrimages and family trips with a helper by your side. We arrange the travel and keep family abroad updated.",
         image: "/landing/tour-helper-hills.webp",
     },
     {
-        id: "hospital_visit",
         href: "/hospital_visit",
         headline: "Never alone at the hospital",
         title: "Hospital visit",
-        text: "Check-ups and appointments, with someone by their side.",
+        text: "Check-ups and appointments with someone by their side, from pickup to registration and queues, with updates after every visit.",
         image: "/landing/hospital-visit-helper.webp",
     },
     {
-        id: "property",
         href: "/property_management",
         headline: "Your home, looked after",
         title: "Property Checker",
-        text: "We look after your home while you're away.",
+        text: "We look after your home while you’re away, with regular visits, photo updates and any repairs reported to you.",
         image: "/landing/service-property.jpg",
     },
 ];
@@ -58,8 +51,8 @@ const services: { id: IncludedService; href: string; headline: string; title: st
 // All six services as big cards, one per row, in this order: Driver, Airport transfer,
 // Companion, Guided tour, Hospital visit, Property Checker. Each card has its photo on
 // one side and, on the other, the service's name as a small label, a headline, its
-// description, what it includes and a Book button. Every second card is mirrored
-// (photo on the right, Book on the left). A card lifts and fills with the light
+// description and a Book now button on the left. Every second card
+// is mirrored (photo on the right). A card lifts and fills with the light
 // purple-to-pink gradient on hover or keyboard focus.
 export default function ServicesGrid() {
     return (
@@ -73,17 +66,9 @@ export default function ServicesGrid() {
                         <p className={styles.serviceTag}>{service.title}</p>
                         <h3>{service.headline}</h3>
                         <p className={styles.serviceText}>{service.text}</p>
-                        <ul className={styles.serviceIncluded} aria-label={`What's included with ${service.title}`}>
-                            {SERVICE_INCLUDED[service.id].map((item) => (
-                                <li key={item}>
-                                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>
-                                    {item}
-                                </li>
-                            ))}
-                        </ul>
                         <Link href={service.href} className={styles.serviceButton} aria-label={`Book ${service.title}`}>
-                            Book
-                            <ArrowRight size={14}/>
+                            Book now
+                            <ArrowRight size={12}/>
                         </Link>
                     </div>
                 </li>

@@ -493,9 +493,9 @@
 }
 
 .lead {
-    max-width: 420px;
+    max-width: 460px;
     margin-bottom: 24px;
-    font-size: 12px;
+    font-size: 14px;
     line-height: 1.6;
     color: var(--body);
 }
@@ -637,7 +637,6 @@
    One card per row, and every second card mirrors. */
 .serviceCard {
     --dir: row;
-    --book: flex-end;
     --tilt: -1;
     display: flex;
     flex-direction: var(--dir);
@@ -657,11 +656,6 @@
     transform: translateY(-8px);
     background: linear-gradient(170deg, #f7e4f4 0%, #fdd3f8 100%);
     box-shadow: 0 14px 30px rgba(135, 46, 124, 0.16);
-}
-
-.serviceCard:hover .serviceText,
-.serviceCard:focus-within .serviceText {
-    color: rgba(60, 10, 55, 0.75);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -716,7 +710,6 @@
 
 .serviceCard:nth-child(even) {
     --dir: row-reverse;
-    --book: flex-start;
     --tilt: 1;
 }
 
@@ -726,78 +719,47 @@
 }
 
 .serviceCard h3 {
-    margin: 0 0 4px;
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 1.25;
+    margin: 0 0 8px;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.2;
 }
 
 /* The service's name, small and purple above the headline */
 .serviceTag {
-    margin: 0 0 4px;
+    margin: 0 0 6px;
     color: var(--red);
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
 }
 
 .serviceCard .serviceText {
-    margin: 0;
-    font-size: 11px;
+    margin: 0 0 18px;
+    font-size: 13px;
     line-height: 1.6;
     color: var(--body);
 }
 
-/* What's included: a short checklist under the description */
-.serviceIncluded {
-    display: grid;
-    gap: 4px;
-    margin: 8px 0 12px;
-    padding: 0;
-    list-style: none;
-    font-size: 11px;
-    line-height: 1.35;
-    color: var(--body);
-}
-
-.serviceIncluded li {
-    display: flex;
-    align-items: flex-start;
-    gap: 6px;
-}
-
-.serviceIncluded svg {
-    flex: none;
-    width: 13px;
-    height: 13px;
-    margin-top: 1px;
-    padding: 1px;
-    border-radius: 50%;
-    background: rgba(135, 46, 124, 0.12);
-    fill: none;
-    stroke: var(--red);
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
-/* "Book →": at the foot of the card, on the side away from the photo */
+/* "BOOK →": a pill sized to its label, on the left under the checklist */
 .serviceButton {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    align-self: var(--book);
-    min-height: 32px;
+    gap: 8px;
+    align-self: flex-start;
+    min-height: 38px;
     margin-top: auto;
-    padding: 6px 16px;
+    padding: 6px 22px;
     border-radius: 999px;
     background: var(--red);
     color: #fff;
-    font-size: 11px;
-    font-weight: 400;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
     line-height: 1.25;
+    text-transform: uppercase;
     text-align: center;
     text-decoration: none;
 }
@@ -814,6 +776,33 @@
 
 .serviceButton svg {
     flex: none;
+}
+
+/* Phones: each card stacks, photo on top, then the text, then the Book button */
+@media (max-width: 639px) {
+    .serviceCard {
+        flex-direction: column;
+        gap: 0;
+        padding: 8px;
+    }
+
+    .serviceImage {
+        flex: none;
+        height: 190px;
+        min-height: 0;
+        border-radius: 10px;
+    }
+
+    /* A gentler tilt, so the backing card stays inside the card */
+    .serviceImage::before,
+    .serviceCard:hover .serviceImage::before,
+    .serviceCard:focus-within .serviceImage::before {
+        transform: rotate(calc(var(--tilt) * 1.5deg));
+    }
+
+    .serviceBody {
+        padding: 18px 10px 10px;
+    }
 }
 
 .features {
@@ -1309,7 +1298,7 @@
     }
 
     .lead {
-        font-size: 14px;
+        font-size: 16px;
     }
 
     .heroCollage {
@@ -1365,7 +1354,7 @@
     /* Big cards, the full width of the page */
     .serviceCard {
         gap: 32px;
-        min-height: 320px;
+        min-height: 380px;
         padding: 14px;
         border-radius: 24px;
     }
@@ -1382,42 +1371,30 @@
     }
 
     .serviceTag {
-        margin-bottom: 6px;
-        font-size: 12px;
+        margin-bottom: 10px;
+        font-size: 13px;
+        letter-spacing: 0.18em;
     }
 
     .serviceCard h3 {
-        margin: 0 0 8px;
-        font-size: 26px;
-        font-weight: 600;
-        line-height: 1.2;
+        margin: 0 0 12px;
+        font-size: 28px;
+        line-height: 1.15;
     }
 
     .serviceCard .serviceText {
-        max-width: 420px;
+        max-width: 460px;
+        margin-bottom: 28px;
         font-size: 14px;
-        line-height: 1.5;
+        line-height: 1.6;
     }
 
-    .serviceIncluded {
-        gap: 8px;
-        margin: 16px 0 20px;
-        font-size: 13px;
-    }
-
-    .serviceIncluded svg {
-        width: 16px;
-        height: 16px;
-        margin-top: 0;
-        padding: 2px;
-    }
 
     .serviceButton {
-        min-height: 42px;
+        min-height: 40px;
         margin-top: 0;
-        gap: 6px;
         padding: 6px 26px;
-        font-size: 14px;
+        font-size: 13px;
     }
 
     .circleButton,
